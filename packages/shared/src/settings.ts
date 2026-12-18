@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { deliverySettingsSchema } from "./delivery";
 import { feedbackSettingsSchema, loyaltySettingsSchema, tipsSettingsSchema, whatsappSettingsSchema } from "./rewards";
 
 /** Per-restaurant settings. Everything a restaurant can customise without code. */
@@ -54,6 +55,7 @@ export const settingsSchema = z.object({
   feedback: feedbackSettingsSchema.prefault({}),
   whatsapp: whatsappSettingsSchema.prefault({}),
   tips: tipsSettingsSchema.prefault({}),
+  delivery: deliverySettingsSchema.prefault({}),
   currency: z.literal("INR").default("INR"),
   timezone: z.string().default("Asia/Kolkata"),
 });

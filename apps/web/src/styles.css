@@ -240,3 +240,8 @@ table.data tr.click:hover td { background: var(--brand-tint); }
 .star.on { color: #f5a524; }
 .stars { color: #f5a524; letter-spacing: 1px; }
 .fb-low { border-left: 3px solid var(--err); }
+.notice.warn { background: var(--warn-soft); color: var(--warn); }
+.secret-box { font-family: ui-monospace, monospace; word-break: break-all; background: var(--surface-2, #f4f4f5); padding: 8px 10px; border-radius: 6px; }
+.platform-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.row.wrap { flex-wrap: wrap; }
+.danger-text { color: #b91c1c; }

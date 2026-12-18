@@ -11,6 +11,7 @@ import { recordCounterPayment } from "../services/payments";
 import { getOrder, loadOrders, placeOrder, publishOrder, setOrderStatus, type OrderRow } from "../services/orders";
 import { syncOrderStock } from "../services/inventory";
 import { afterCancelled } from "../services/rewards";
+import { notifyPlatform } from "../delivery/service";
 import { requireModule } from "../tenant";
 import { parse } from "../validate";
 
@@ -90,6 +91,7 @@ export async function orderRoutes(app: FastifyInstance, ctx: AppContext) {
       await publishOrder(ctx.bus, c, updated, "order.updated");
       return updated;
     });
+    await notifyPlatform(ctx, t, o, o.status);
     return getOrder(ctx.db, o.tenant_id, o.id);
   });
 

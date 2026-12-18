@@ -30,6 +30,10 @@ const envSchema = z.object({
   /** Approved message template with one body parameter: the bill message. */
   WHATSAPP_TEMPLATE: z.string().default("parosa_bill"),
   WHATSAPP_API_BASE: z.string().default("https://graph.facebook.com/v21.0"),
+  /** Swiggy/Zomato partner calls. mock = record only; live needs the platform's approved partner API. */
+  DELIVERY_MODE: z.enum(["mock", "live"]).default("mock"),
+  SWIGGY_API_BASE: z.string().url().optional(),
+  ZOMATO_API_BASE: z.string().url().optional(),
   /** Folder with the built web app to serve (production). */
   WEB_DIST: z.string().optional(),
   LOG_LEVEL: z.string().default("info"),

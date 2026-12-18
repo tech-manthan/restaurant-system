@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { nextStatuses, type OrderStatus } from "@parosa/shared";
 import { api } from "../lib/api";
-import { clock, inr, STATUS_LABEL } from "../lib/format";
+import { clock, inr, orderWhere, STATUS_LABEL } from "../lib/format";
 import type { Order } from "../lib/types";
 import { useSession } from "../session";
 import { Modal, PayBadge, StatusBadge, Veg } from "../components/ui";
@@ -63,9 +63,13 @@ export function OrderDetail({ order, onClose, onChanged }: { order: Order; onClo
           <StatusBadge status={order.status} />
           <PayBadge status={order.payment_status} />
           <span className="muted small">
-            {order.table_label ? `Table ${order.table_label}` : order.order_type === "takeaway" ? "Takeaway" : "Counter"} · {order.source === "qr" ? "QR order" : "POS"} · {clock(order.created_at)}
+            {orderWhere(order)} · {order.source === "qr" ? "QR order" : order.source === "delivery" ? "Delivery" : "POS"} · {clock(order.created_at)}
           </span>
         </div>
+        {order.source === "delivery" && (order.delivery_meta?.unmapped?.length ?? 0) > 0 && (
+          <div className="notice warn small">Not matched to your menu: {order.delivery_meta!.unmapped!.join(", ")}. Map them in Delivery.</div>
+        )}
+        {order.source === "delivery" && order.delivery_meta?.cancelReason && <div className="notice small">Cancelled by the platform: {order.delivery_meta.cancelReason}</div>}
         {(order.customer_name || order.customer_phone) && (
           <div className="small">
             {order.customer_name} {order.customer_phone && <span className="muted">{order.customer_phone}</span>}

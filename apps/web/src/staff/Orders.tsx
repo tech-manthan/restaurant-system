@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api } from "../lib/api";
-import { clock, inr, today } from "../lib/format";
+import { clock, inr, orderSource, orderWhere, today } from "../lib/format";
 import type { Order } from "../lib/types";
 import { useOrderEvents } from "../lib/useLiveOrders";
 import { useSession } from "../session";
@@ -61,8 +61,8 @@ export function OrdersPage() {
                 {list.map((o) => (
                   <tr key={o.id} className="click" onClick={() => setOpen(o)}>
                     <td><b>{o.number}</b></td>
-                    <td>{o.table_label ?? (o.order_type === "takeaway" ? "Takeaway" : "Counter")}</td>
-                    <td className="small">{o.source === "qr" ? "QR" : "POS"}</td>
+                    <td>{o.source === "delivery" ? orderWhere(o) : o.table_label ?? (o.order_type === "takeaway" ? "Takeaway" : "Counter")}</td>
+                    <td className="small">{orderSource(o)}</td>
                     <td className="small">{o.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}</td>
                     <td><StatusBadge status={o.status} /></td>
                     <td><PayBadge status={o.payment_status} />{o.payment_method && <span className="small muted"> {o.payment_method.toUpperCase()}</span>}</td>

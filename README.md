@@ -88,6 +88,17 @@ Put the printed key in the customer's `.env` as `LICENSE_KEY`, with the vendor's
 
 Amounts are always computed on the server from the menu; the browser's prices are never trusted.
 
+## Swiggy and Zomato orders
+
+Turn on the **Swiggy/Zomato sync** module, then open **Delivery** and connect each platform with its store id. Parosa shows a webhook address and a secret once; the platform posts orders there.
+
+- Each platform has an adapter in `apps/api/src/delivery/adapters.ts` that turns its webhook into one normalised order and turns kitchen status changes into the platform's accept, food-ready and reject calls.
+- Swiggy and Zomato only open their partner APIs to approved partners, so the field names in those adapters are a draft. Confirm them against the partner docs once approved; nothing else needs to change.
+- `DELIVERY_MODE=mock` (the default) takes orders in for real but sends nothing back. Managers can send themselves test orders from the Delivery page. Set `DELIVERY_MODE=live` with `SWIGGY_API_BASE` / `ZOMATO_API_BASE` and a saved partner API token to call the platforms.
+- Webhooks must carry `x-parosa-timestamp` (unix seconds) and `x-parosa-signature`, the hex HMAC-SHA256 of `<timestamp>.<raw body>` with the channel's secret. Signatures older than five minutes are refused, and a platform order id is only ever turned into one Parosa order.
+- Orders arrive paid at the platform's prices. Under GST section 9(5) the platform pays the tax, so the bill carries none unless a restaurant turns that off in Settings › Ordering.
+- Platform dishes match your menu by saved mapping or exact name; unmatched ones still reach the kitchen by name and are listed under **Match dishes**.
+
 ## Security notes
 
 - `APP_SECRET` signs staff logins and encrypts stored Razorpay secrets. The server refuses to start in production with the development default.

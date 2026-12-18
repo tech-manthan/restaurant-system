@@ -44,6 +44,7 @@ export function Layout() {
         {can("manager") && link("/app/menu", "Menu")}
         {can("manager") && link("/app/tables", "Tables & QR codes")}
         {has("coupons") && can("manager") && link("/app/coupons", "Coupons")}
+        {has("delivery_sync") && can("manager") && link("/app/delivery", "Delivery")}
         {has("reports") && can("manager") && link("/app/reports", "Reports")}
         {can("manager") && link("/app/settings", "Settings")}
         <a href={`/r/${me.tenant.slug}`} target="_blank" rel="noreferrer">Guest menu ↗</a>

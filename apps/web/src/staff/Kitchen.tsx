@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { OrderStatus } from "@parosa/shared";
 import { api } from "../lib/api";
-import { timeAgo } from "../lib/format";
+import { orderWhere, timeAgo } from "../lib/format";
 import type { Order } from "../lib/types";
 import { useOrderEvents } from "../lib/useLiveOrders";
 import { useSession } from "../session";
@@ -107,7 +107,7 @@ export function KitchenPage() {
                   <div className="kt-head">
                     <span className="kt-num">#{o.number}</span>
                     <span style={{ color: "#94a3b8" }}>
-                      {o.table_label ? `Table ${o.table_label}` : o.order_type === "takeaway" ? "Takeaway" : "Counter"} · {timeAgo(o.created_at)}
+                      {orderWhere(o)} · {timeAgo(o.created_at)}
                     </span>
                   </div>
                   <ul className="kt-items">

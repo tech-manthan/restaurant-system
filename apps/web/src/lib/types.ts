@@ -38,8 +38,12 @@ export interface Order {
   number: number;
   table_id?: string | null;
   table_label: string | null;
-  source: "qr" | "pos";
-  order_type: "dine_in" | "takeaway";
+  source: "qr" | "pos" | "delivery";
+  order_type: "dine_in" | "takeaway" | "delivery";
+  delivery_platform?: "swiggy" | "zomato" | null;
+  external_order_id?: string | null;
+  delivery_status?: string | null;
+  delivery_meta?: { unmapped?: string[]; packagingPaise?: number; gstPaidByPlatform?: boolean; cancelReason?: string | null; prepMinutes?: number };
   status: OrderStatus;
   payment_status: "unpaid" | "pending" | "paid" | "refunded";
   payment_method: string | null;

@@ -38,3 +38,21 @@ export const ROLE_LABEL: Record<string, string> = {
   kitchen: "Kitchen",
   waiter: "Waiter",
 };
+
+const PLATFORM: Record<string, string> = { swiggy: "Swiggy", zomato: "Zomato" };
+const RIDER: Record<string, string> = { placed: "", rider_assigned: "rider assigned", rider_arrived: "rider waiting", picked_up: "picked up", delivered: "delivered", cancelled: "cancelled" };
+
+type Where = { table_label: string | null; order_type: string; source: string; delivery_platform?: string | null; external_order_id?: string | null; delivery_status?: string | null };
+
+/** Where an order is going: a table, takeaway, the counter or a delivery platform. */
+export function orderWhere(o: Where): string {
+  if (o.source === "delivery") {
+    const rider = RIDER[o.delivery_status ?? ""] ?? "";
+    return `${PLATFORM[o.delivery_platform ?? ""] ?? "Delivery"} ${o.external_order_id ?? ""}${rider ? ` · ${rider}` : ""}`.trim();
+  }
+  return o.table_label ? `Table ${o.table_label}` : o.order_type === "takeaway" ? "Takeaway" : "Counter";
+}
+
+export function orderSource(o: Where): string {
+  return o.source === "qr" ? "QR" : o.source === "delivery" ? PLATFORM[o.delivery_platform ?? ""] ?? "Delivery" : "POS";
+}

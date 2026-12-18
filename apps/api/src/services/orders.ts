@@ -14,8 +14,12 @@ export interface OrderRow {
   stock_deducted?: boolean;
   table_id: string | null;
   table_label: string | null;
-  source: "qr" | "pos";
-  order_type: "dine_in" | "takeaway";
+  source: "qr" | "pos" | "delivery";
+  order_type: "dine_in" | "takeaway" | "delivery";
+  delivery_platform?: string | null;
+  external_order_id?: string | null;
+  delivery_status?: string | null;
+  delivery_meta?: Record<string, unknown>;
   status: OrderStatus;
   payment_status: "unpaid" | "pending" | "paid" | "refunded";
   payment_method: string | null;

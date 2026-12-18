@@ -222,10 +222,12 @@ function GuestsTab({ t, onSaved }: { t: TenantAdmin; onSaved: () => Promise<void
 
 function OrderingTab({ t, onSaved }: { t: TenantAdmin; onSaved: () => Promise<void> }) {
   const [o, setO] = useState(t.settings.ordering);
+  const [d, setD] = useState(t.settings.delivery);
   const { save, busy, banner } = useSaver(onSaved);
   const online = t.modules.find((m) => m.key === "online_payments")?.enabled;
+  const delivery = t.modules.find((m) => m.key === "delivery_sync")?.enabled;
   return (
-    <form className="card pad stack" style={{ maxWidth: 640 }} onSubmit={(e: FormEvent) => { e.preventDefault(); void save(() => patchSettings({ ordering: o })); }}>
+    <form className="card pad stack" style={{ maxWidth: 640 }} onSubmit={(e: FormEvent) => { e.preventDefault(); void save(() => patchSettings(delivery ? { ordering: o, delivery: d } : { ordering: o })); }}>
       {banner}
       <label className="check"><input type="checkbox" checked={o.acceptingOrders} onChange={(e) => setO({ ...o, acceptingOrders: e.target.checked })} /> Take QR orders now</label>
       <label className="check"><input type="checkbox" checked={o.allowPayLater} onChange={(e) => setO({ ...o, allowPayLater: e.target.checked })} /> Guests can pay at the counter after eating</label>
@@ -233,6 +235,16 @@ function OrderingTab({ t, onSaved }: { t: TenantAdmin; onSaved: () => Promise<vo
         <input type="checkbox" checked={o.requirePrepay} disabled={!online} onChange={(e) => setO({ ...o, requirePrepay: e.target.checked })} /> Guests must pay online before the kitchen sees the order
       </label>
       {!online && <div className="small muted">Turn on the Online payments module to take UPI and card payments on the QR menu.</div>}
+      {delivery && (
+        <fieldset className="stack">
+          <legend><b>Delivery orders</b></legend>
+          <label className="check"><input type="checkbox" checked={d.platformPaysGst} onChange={(e) => setD({ ...d, platformPaysGst: e.target.checked })} /> Swiggy and Zomato pay the GST on delivery orders</label>
+          <div className="small muted">Under GST section 9(5) the delivery platform collects and pays the 5% on restaurant orders it delivers, so these bills carry no tax. Untick only if your accountant says otherwise.</div>
+          <Field label="Usual cooking time (minutes)">
+            <input className="input" type="number" min={5} max={120} value={d.defaultPrepMinutes} onChange={(e) => setD({ ...d, defaultPrepMinutes: Math.min(120, Math.max(5, Math.round(Number(e.target.value) || 20))) })} />
+          </Field>
+        </fieldset>
+      )}
       <div><button className="btn primary" disabled={busy}>Save</button></div>
     </form>
   );
