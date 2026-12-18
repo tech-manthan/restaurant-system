@@ -1,4 +1,4 @@
-import type { PaymentMethod } from "@rs/shared";
+import type { PaymentMethod } from "@parosa/shared";
 import type { AppContext } from "../context";
 import { withTx } from "../db";
 import { badRequest, conflict, notFound } from "../errors";

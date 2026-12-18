@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { placeOrderInput } from "@rs/shared";
+import { placeOrderInput } from "@parosa/shared";
 import { z } from "zod";
 import { tenantById, tenantBySlug, type AppContext } from "../context";
 import { withTx } from "../db";

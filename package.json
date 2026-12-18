@@ -1,5 +1,5 @@
 {
-  "name": "restaurant-system",
+  "name": "parosa",
   "private": true,
   "version": "0.1.0",
   "description": "Multi-tenant restaurant system: QR menu ordering, POS, kitchen display, GST invoices, payments. SaaS or self-hosted.",
@@ -8,9 +8,9 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "migrate": "pnpm --filter @rs/api migrate",
-    "seed": "pnpm --filter @rs/api seed",
-    "issue-licence": "pnpm --filter @rs/api issue-licence"
+    "migrate": "pnpm --filter @parosa/api migrate",
+    "seed": "pnpm --filter @parosa/api seed",
+    "issue-licence": "pnpm --filter @parosa/api issue-licence"
   },
   "packageManager": "pnpm@10.28.0",
   "engines": {

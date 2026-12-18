@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { ORDER_STATUSES, PAYMENT_METHODS, placeOrderInput, type OrderStatus, type Role } from "@rs/shared";
+import { ORDER_STATUSES, PAYMENT_METHODS, placeOrderInput, type OrderStatus, type Role } from "@parosa/shared";
 import { z } from "zod";
 import { requireStaff, verifyStaffToken } from "../auth";
 import { tenantById, type AppContext } from "../context";

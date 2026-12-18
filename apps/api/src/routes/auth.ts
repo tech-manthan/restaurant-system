@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { defaultModules, defaultSettings, signupInput } from "@rs/shared";
+import { defaultModules, defaultSettings, signupInput } from "@parosa/shared";
 import { z } from "zod";
 import { requireStaff, signStaffToken } from "../auth";
 import { tenantById, type AppContext } from "../context";

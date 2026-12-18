@@ -140,6 +140,8 @@ export function GuestMenu() {
         </section>
       ))}
 
+      <div className="small muted" style={{ textAlign: "center", padding: "24px 0 8px" }}>Powered by Parosa</div>
+
       {cart.length > 0 && canOrder && (
         <div className="g-bar">
           <div className="inner">

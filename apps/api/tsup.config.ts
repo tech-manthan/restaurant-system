@@ -8,5 +8,5 @@ export default defineConfig({
   clean: true,
   sourcemap: true,
   // bundle the workspace package; keep real npm deps external
-  noExternal: ["@rs/shared"],
+  noExternal: ["@parosa/shared"],
 });

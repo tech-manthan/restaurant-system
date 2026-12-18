@@ -1,4 +1,4 @@
-export { formatINR as inr } from "@rs/shared";
+export { formatINR as inr } from "@parosa/shared";
 
 export function pct(bp: number): string {
   return `${(bp / 100).toFixed(bp % 100 ? 1 : 0)}%`;

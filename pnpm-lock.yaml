@@ -16,7 +16,7 @@ importers:
       '@fastify/static':
         specifier: ^11.0.0
         version: 11.0.0
-      '@rs/shared':
+      '@parosa/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       fastify:
@@ -53,7 +53,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@rs/shared':
+      '@parosa/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       qrcode:

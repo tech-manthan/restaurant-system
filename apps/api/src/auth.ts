@@ -1,6 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import type { Role } from "@rs/shared";
+import type { Role } from "@parosa/shared";
 import { forbidden, unauthorized } from "./errors";
 
 export interface StaffClaims {

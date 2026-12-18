@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { nextStatuses, type OrderStatus } from "@rs/shared";
+import { nextStatuses, type OrderStatus } from "@parosa/shared";
 import { api } from "../lib/api";
 import { clock, inr, STATUS_LABEL } from "../lib/format";
 import type { Order } from "../lib/types";

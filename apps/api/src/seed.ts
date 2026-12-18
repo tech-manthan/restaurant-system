@@ -1,5 +1,5 @@
 /** Demo restaurant "Spice Route" with a menu, tables and an owner login. Safe to re-run. */
-import { defaultModules, defaultSettings } from "@rs/shared";
+import { defaultModules, defaultSettings } from "@parosa/shared";
 import { loadConfig } from "./config";
 import { createPool, withTx } from "./db";
 import { migrate } from "./migrate";

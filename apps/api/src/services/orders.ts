@@ -1,4 +1,4 @@
-import { canTransition, computeBill, type OrderStatus, type PaymentMethod, type PlaceOrderInput } from "@rs/shared";
+import { canTransition, computeBill, type OrderStatus, type PaymentMethod, type PlaceOrderInput } from "@parosa/shared";
 import type { PoolClient } from "pg";
 import { nextCounter, type Queryable } from "../db";
 import { badRequest, conflict, notFound } from "../errors";

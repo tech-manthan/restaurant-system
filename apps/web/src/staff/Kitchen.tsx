@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import type { OrderStatus } from "@rs/shared";
+import type { OrderStatus } from "@parosa/shared";
 import { api } from "../lib/api";
 import { timeAgo } from "../lib/format";
 import type { Order } from "../lib/types";

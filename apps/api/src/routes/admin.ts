@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { isModuleKey, MODULES, mergeSettings, ROLES, type ModuleState } from "@rs/shared";
+import { isModuleKey, MODULES, mergeSettings, ROLES, type ModuleState } from "@parosa/shared";
 import { z } from "zod";
 import { requireStaff } from "../auth";
 import { tenantById, type AppContext } from "../context";

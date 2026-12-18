@@ -1,6 +1,6 @@
-# Restaurant system
+# Parosa
 
-One codebase for running restaurants: QR menu ordering, POS billing, a live kitchen screen, UPI/card payments through Razorpay, GST invoices, staff accounts and reports.
+Parosa is one codebase for running restaurants: QR menu ordering, POS billing, a live kitchen screen, UPI/card payments through Razorpay, GST invoices, staff accounts and reports.
 
 It runs two ways from the same code:
 

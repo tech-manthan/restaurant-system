@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import type { ModuleKey, Role } from "@rs/shared";
+import type { ModuleKey, Role } from "@parosa/shared";
 import { api, getToken, setToken } from "./lib/api";
 import type { Me } from "./lib/types";
 

@@ -1,4 +1,4 @@
-import { computeBill } from "@rs/shared";
+import { computeBill } from "@parosa/shared";
 import type { MenuItem } from "./types";
 
 export interface CartLine {

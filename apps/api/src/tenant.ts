@@ -7,7 +7,7 @@ import {
   type ModuleKey,
   type ModuleState,
   type TenantSettings,
-} from "@rs/shared";
+} from "@parosa/shared";
 import type { Queryable } from "./db";
 import { moduleOff, notFound } from "./errors";
 import type { LicenceState } from "./licence";

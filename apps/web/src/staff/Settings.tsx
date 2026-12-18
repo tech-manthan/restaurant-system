@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { Role, TenantSettings } from "@rs/shared";
+import type { Role, TenantSettings } from "@parosa/shared";
 import { api } from "../lib/api";
 import { pct, ROLE_LABEL } from "../lib/format";
 import type { ModuleInfo } from "../lib/types";

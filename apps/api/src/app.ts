@@ -3,7 +3,7 @@ import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { MODULES, MODULE_KEYS } from "@rs/shared";
+import { MODULES, MODULE_KEYS } from "@parosa/shared";
 import type { AppContext } from "./context";
 import { HttpError } from "./errors";
 import { adminRoutes } from "./routes/admin";

@@ -1,4 +1,4 @@
-# Restaurant system: one image with the API and the built web app.
+# Parosa: one image with the API and the built web app.
 FROM node:22-alpine AS build
 WORKDIR /src
 RUN corepack enable
@@ -9,9 +9,9 @@ COPY apps/web/package.json apps/web/
 RUN pnpm install --frozen-lockfile
 COPY packages packages
 COPY apps apps
-RUN pnpm --filter @rs/api build && pnpm --filter @rs/web build
+RUN pnpm --filter @parosa/api build && pnpm --filter @parosa/web build
 # production-only node_modules for the API
-RUN pnpm --filter @rs/api deploy --prod --legacy /out
+RUN pnpm --filter @parosa/api deploy --prod --legacy /out
 
 FROM node:22-alpine
 ENV NODE_ENV=production PORT=8080 WEB_DIST=/app/web

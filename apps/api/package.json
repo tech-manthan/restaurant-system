@@ -1,5 +1,5 @@
 {
-  "name": "@rs/api",
+  "name": "@parosa/api",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -16,7 +16,7 @@
   "dependencies": {
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/static": "^11.0.0",
-    "@rs/shared": "workspace:*",
+    "@parosa/shared": "workspace:*",
     "fastify": "^5.12.10",
     "jose": "^6.3.1",
     "pg": "^8.23.1",

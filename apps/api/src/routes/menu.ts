@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { categoryInput, menuItemInput } from "@rs/shared";
+import { categoryInput, menuItemInput } from "@parosa/shared";
 import { z } from "zod";
 import { requireStaff } from "../auth";
 import type { AppContext } from "../context";

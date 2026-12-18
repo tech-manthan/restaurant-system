@@ -1,4 +1,4 @@
-import type { ModuleKey, TenantSettings } from "@rs/shared";
+import type { ModuleKey, TenantSettings } from "@parosa/shared";
 
 export interface PublicRestaurant {
   id: string;

@@ -1,5 +1,5 @@
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from "node:crypto";
-import { isModuleKey, type ModuleKey } from "@rs/shared";
+import { isModuleKey, type ModuleKey } from "@parosa/shared";
 
 /**
  * Self-host licence keys: `<base64url(JSON payload)>.<base64url(Ed25519 signature)>`.

@@ -1,4 +1,4 @@
-import type { ModuleKey, OrderStatus, Role, TenantSettings } from "@rs/shared";
+import type { ModuleKey, OrderStatus, Role, TenantSettings } from "@parosa/shared";
 
 export interface Addon { id: string; name: string; pricePaise: number }
 

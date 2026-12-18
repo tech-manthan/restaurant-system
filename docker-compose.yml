@@ -1,4 +1,4 @@
-# Self-host the restaurant system on your own server:
+# Self-host Parosa on your own server:
 #   cp .env.example .env   (then set APP_SECRET and the rest)
 #   docker compose up -d
 #   docker compose exec app node dist/seed.js   (optional demo restaurant)
@@ -20,7 +20,7 @@ services:
 
   app:
     build: .
-    image: restaurant-system:latest
+    image: parosa:latest
     restart: unless-stopped
     depends_on:
       db:
