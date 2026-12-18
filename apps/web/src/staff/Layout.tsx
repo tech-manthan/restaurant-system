@@ -32,6 +32,7 @@ export function Layout() {
           <span>{name}</span>
         </div>
         {link("/app", "Dashboard", true)}
+        {has("multi_outlet") && can() && link("/app/outlets", "Outlets")}
         {has("pos") && can("manager", "cashier", "waiter") && link("/app/pos", "POS")}
         {link("/app/orders", "Orders")}
         {has("kds") && <NavLink to="/kitchen">Kitchen screen</NavLink>}

@@ -21,7 +21,7 @@ describe("modules", () => {
   });
 
   it("never enables a planned module even if switched on", () => {
-    expect(isModuleEnabled("multi_outlet", { multi_outlet: true })).toBe(false);
+    expect(isModuleEnabled("ai_insights", { ai_insights: true })).toBe(false);
   });
 });
 

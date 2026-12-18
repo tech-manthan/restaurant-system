@@ -17,6 +17,7 @@ import { reportRoutes } from "./routes/reports";
 import { rewardRoutes } from "./routes/rewards";
 import { deliveryRoutes } from "./routes/delivery";
 import { offlineRoutes } from "./routes/offline";
+import { orgRoutes } from "./routes/org";
 import { staffingRoutes } from "./routes/staffing";
 import { tableRoutes } from "./routes/tables";
 import { webhookRoutes } from "./routes/webhooks";
@@ -72,6 +73,7 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {})
   await rewardRoutes(app, ctx);
   await deliveryRoutes(app, ctx);
   await offlineRoutes(app, ctx);
+  await orgRoutes(app, ctx);
   await staffingRoutes(app, ctx);
   await publicRoutes(app, ctx);
   await webhookRoutes(app, ctx);

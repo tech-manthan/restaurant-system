@@ -88,6 +88,16 @@ Put the printed key in the customer's `.env` as `LICENSE_KEY`, with the vendor's
 
 Amounts are always computed on the server from the menu; the browser's prices are never trusted.
 
+## Several outlets
+
+Turn on **Multi-outlet** and the owner gets an **Outlets** page.
+
+- **Start a group** with the restaurant you're in, then **open new outlets** (each gets its own address, staff and data, with the same owner email and password), or **bring in an existing restaurant** with a one-time join code its owner enters. Join codes are stored hashed and expire after 7 days.
+- **Overview** adds up sales, orders, average bill, open orders and low stock across outlets, with the top dishes, for any range up to 92 days.
+- **Central menu** starts from one outlet's menu or from scratch, and **Send to outlets** adds, updates and removes dishes in the outlets you pick. Outlets keep their own sold-out switches, and a price an outlet sets for itself stays unless you reset prices.
+- **Switch to it** moves the owner between outlets without signing in again. Only the group's owner logins can see the group; managers and other restaurants can't.
+- On self-host, each outlet counts toward the licence's restaurant limit.
+
 ## Offline billing
 
 Turn on **Offline billing** and the POS keeps a copy of the menu, tables and tax rules on the device, and a service worker keeps the app itself loadable with no internet.

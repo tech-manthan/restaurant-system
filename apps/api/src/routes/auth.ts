@@ -9,7 +9,7 @@ import { hashPassword, verifyPassword } from "../security";
 import { moduleView, publicTenant } from "../tenant";
 import { parse } from "../validate";
 
-const RESERVED = new Set(["admin", "api", "app", "www", "login", "signup", "static", "assets", "r", "invoice", "help"]);
+export const RESERVED = new Set(["admin", "api", "app", "www", "login", "signup", "static", "assets", "r", "invoice", "help"]);
 
 export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post("/api/auth/signup", { config: { rateLimit: { max: 10, timeWindow: "1 hour" } } }, async (req, reply) => {

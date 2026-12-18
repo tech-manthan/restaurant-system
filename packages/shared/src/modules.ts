@@ -64,7 +64,7 @@ export const MODULES: Record<ModuleKey, ModuleDef> = {
   coupons: { key: "coupons", name: "Coupons", description: "Discount codes and offers.", status: "available", defaultOn: false },
   feedback: { key: "feedback", name: "Feedback", description: "Guest ratings after a meal.", status: "available", defaultOn: false },
   whatsapp_bills: { key: "whatsapp_bills", name: "WhatsApp bills", description: "Send the bill to the guest on WhatsApp.", status: "available", defaultOn: false, requires: ["invoices"] },
-  multi_outlet: { key: "multi_outlet", name: "Multi-outlet", description: "Owner dashboard and central menu across outlets.", status: "planned", defaultOn: false },
+  multi_outlet: { key: "multi_outlet", name: "Multi-outlet", description: "Owner dashboard and central menu across outlets.", status: "available", defaultOn: false },
   recipe_inventory: { key: "recipe_inventory", name: "Recipe-linked inventory", description: "Deduct ingredients from stock as dishes sell.", status: "available", defaultOn: false, requires: ["inventory"] },
   supplier_pos: { key: "supplier_pos", name: "Supplier purchase orders", description: "Raise and receive purchase orders.", status: "available", defaultOn: false, requires: ["inventory"] },
   reservations: { key: "reservations", name: "Reservations & waitlist", description: "Table bookings and walk-in waitlist.", status: "available", defaultOn: false },

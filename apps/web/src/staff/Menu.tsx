@@ -7,7 +7,7 @@ import { Empty, Field, Loading, Modal, MoneyInput, Veg, useAsync } from "../comp
 
 interface MenuData { categories: Category[]; items: MenuItem[] }
 
-type Draft = {
+export type Draft = {
   id?: string;
   categoryId: string | null;
   name: string;
@@ -23,10 +23,10 @@ type Draft = {
 
 const GST_RATES = [0, 500, 1200, 1800, 2800];
 
-function toDraft(i: MenuItem): Draft {
+export function toDraft(i: MenuItem): Draft {
   return {
     id: i.id, categoryId: i.category_id, name: i.name, description: i.description, pricePaise: i.price_paise,
-    taxRateBp: i.tax_rate_bp, isVeg: i.is_veg, isAvailable: i.is_available, imageUrl: i.image_url, sort: i.sort, addons: i.addons,
+    taxRateBp: i.tax_rate_bp, isVeg: i.is_veg, isAvailable: i.is_available ?? true, imageUrl: i.image_url, sort: i.sort, addons: i.addons,
   };
 }
 
@@ -111,7 +111,8 @@ export function MenuPage() {
   );
 }
 
-function ItemForm({ draft, categories, defRate, onClose, onSaved }: { draft: Draft; categories: Category[]; defRate: number; onClose: () => void; onSaved: () => void }) {
+export function ItemForm({ draft, categories, defRate, onClose, onSaved, base = "/api/menu" }: { draft: Draft; categories: Category[]; defRate: number; onClose: () => void; onSaved: () => void; base?: string }) {
+  const central = base !== "/api/menu";
   const [d, setD] = useState<Draft>(draft);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -123,7 +124,7 @@ function ItemForm({ draft, categories, defRate, onClose, onSaved }: { draft: Dra
     setError(null);
     const { id, ...body } = d;
     try {
-      await api(id ? `/api/menu/items/${id}` : "/api/menu/items", { method: id ? "PATCH" : "POST", body });
+      await api(id ? `${base}/items/${id}` : `${base}/items`, { method: id ? "PATCH" : "POST", body });
       onSaved();
     } catch (err) {
       setError((err as Error).message);
@@ -134,7 +135,7 @@ function ItemForm({ draft, categories, defRate, onClose, onSaved }: { draft: Dra
 
   async function remove() {
     if (!d.id || !confirm(`Remove ${d.name} from the menu?`)) return;
-    await api(`/api/menu/items/${d.id}`, { method: "DELETE" });
+    await api(`${base}/items/${d.id}`, { method: "DELETE" });
     onSaved();
   }
 
@@ -165,7 +166,7 @@ function ItemForm({ draft, categories, defRate, onClose, onSaved }: { draft: Dra
         </Field>
         <div className="row">
           <label className="check"><input type="checkbox" checked={d.isVeg} onChange={(e) => set("isVeg", e.target.checked)} /> Vegetarian</label>
-          <label className="check"><input type="checkbox" checked={d.isAvailable} onChange={(e) => set("isAvailable", e.target.checked)} /> Available now</label>
+          {!central && <label className="check"><input type="checkbox" checked={d.isAvailable} onChange={(e) => set("isAvailable", e.target.checked)} /> Available now</label>}
         </div>
         <div className="stack" style={{ gap: 6 }}>
           <span className="label">Add-ons</span>
@@ -187,7 +188,7 @@ function ItemForm({ draft, categories, defRate, onClose, onSaved }: { draft: Dra
   );
 }
 
-function CategoryForm({ cat, onClose, onSaved }: { cat: Partial<Category>; onClose: () => void; onSaved: () => void }) {
+export function CategoryForm({ cat, onClose, onSaved, base = "/api/menu" }: { cat: Partial<Category>; onClose: () => void; onSaved: () => void; base?: string }) {
   const [name, setName] = useState(cat.name ?? "");
   const [sort, setSort] = useState(cat.sort ?? 0);
   const [isActive, setActive] = useState(cat.is_active ?? true);
@@ -196,7 +197,7 @@ function CategoryForm({ cat, onClose, onSaved }: { cat: Partial<Category>; onClo
   async function save(e: FormEvent) {
     e.preventDefault();
     try {
-      await api(cat.id ? `/api/menu/categories/${cat.id}` : "/api/menu/categories", { method: cat.id ? "PATCH" : "POST", body: { name, sort, isActive } });
+      await api(cat.id ? `${base}/categories/${cat.id}` : `${base}/categories`, { method: cat.id ? "PATCH" : "POST", body: { name, sort, isActive } });
       onSaved();
     } catch (err) {
       setError((err as Error).message);
@@ -205,7 +206,7 @@ function CategoryForm({ cat, onClose, onSaved }: { cat: Partial<Category>; onClo
   async function remove() {
     if (!cat.id || !confirm(`Delete the ${cat.name} category? Its dishes stay on the menu without a category.`)) return;
     try {
-      await api(`/api/menu/categories/${cat.id}`, { method: "DELETE" });
+      await api(`${base}/categories/${cat.id}`, { method: "DELETE" });
       onSaved();
     } catch (err) {
       setError((err as Error).message);

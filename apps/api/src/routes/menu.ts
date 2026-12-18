@@ -94,6 +94,8 @@ export async function menuRoutes(app: FastifyInstance, ctx: AppContext) {
       sets.push(`${col}=$${vals.length}`);
     }
     if (!sets.length) throw badRequest("Nothing to update");
+    // a central-menu dish priced here keeps this outlet's price on the next push
+    if ("pricePaise" in (req.body as object)) sets.push("local_price = (central_id IS NOT NULL)");
     const r = await ctx.db.query(`UPDATE menu_items SET ${sets.join(", ")} WHERE tenant_id=$1 AND id=$2 AND NOT is_deleted RETURNING *`, vals);
     if (!r.rows[0]) throw notFound("Item not found");
     return r.rows[0];

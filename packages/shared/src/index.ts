@@ -8,3 +8,4 @@ export * from "./floor";
 export * from "./rewards";
 export * from "./delivery";
 export * from "./offline";
+export * from "./outlets";
