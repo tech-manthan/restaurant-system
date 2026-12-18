@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useSession } from "../session";
 import { Field } from "../components/ui";
+import { ParosaWordmark } from "../components/Logo";
 
 export function Login() {
   const { signIn } = useSession();
@@ -32,7 +33,7 @@ export function Login() {
   return (
     <div className="auth-wrap">
       <form className="card pad stack auth-card" onSubmit={submit}>
-        <div className="small muted" style={{ fontWeight: 600 }}>Parosa</div>
+        <ParosaWordmark size={32} />
         <h1>Staff sign in</h1>
         {error && <div className="error" role="alert">{error}</div>}
         <Field label="Restaurant address" hint="The short name in your restaurant's link, like spice-route">
@@ -82,7 +83,7 @@ export function Signup() {
   return (
     <div className="auth-wrap">
       <form className="card pad stack auth-card" onSubmit={submit}>
-        <div className="small muted" style={{ fontWeight: 600 }}>Parosa</div>
+        <ParosaWordmark size={32} />
         <h1>Set up your restaurant</h1>
         {error && <div className="error" role="alert">{error}</div>}
         <Field label="Restaurant name">

@@ -7,6 +7,7 @@ import type { Category, MenuItem } from "../lib/types";
 import { AddonPicker } from "../components/AddonPicker";
 import { Field, Loading, Modal, Veg, useAsync } from "../components/ui";
 import { recentOrders, rememberOrder, useBrand, type GuestOrderView, type PublicRestaurant } from "./types";
+import { ParosaMark } from "../components/Logo";
 
 interface PublicMenu { restaurant: PublicRestaurant; categories: Category[]; items: MenuItem[]; defaultTaxRateBp: number }
 
@@ -140,7 +141,7 @@ export function GuestMenu() {
         </section>
       ))}
 
-      <div className="small muted" style={{ textAlign: "center", padding: "24px 0 8px" }}>Powered by Parosa</div>
+      <div className="small muted" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "24px 0 8px" }}>Powered by <ParosaMark size={16} title="" /> <b>Parosa</b></div>
 
       {cart.length > 0 && canOrder && (
         <div className="g-bar">

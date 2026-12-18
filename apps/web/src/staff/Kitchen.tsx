@@ -7,6 +7,7 @@ import type { Order } from "../lib/types";
 import { useOrderEvents } from "../lib/useLiveOrders";
 import { useSession } from "../session";
 import { Loading, useAsync } from "../components/ui";
+import { ParosaMark } from "../components/Logo";
 
 const LATE_MIN = 15;
 
@@ -82,6 +83,7 @@ export function KitchenPage() {
     <div className="kds">
       <div className="kds-head">
         <div className="row">
+          <ParosaMark size={32} dark />
           <h1 style={{ color: "#fff" }}>Kitchen</h1>
           <span style={{ color: "#94a3b8" }}>{name}</span>
         </div>

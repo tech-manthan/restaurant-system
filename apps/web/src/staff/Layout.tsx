@@ -2,6 +2,7 @@ import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useSession } from "../session";
 import { ROLE_LABEL } from "../lib/format";
+import { ParosaMark } from "../components/Logo";
 
 export function Layout() {
   const { me, has, can, signOut } = useSession();
@@ -22,7 +23,11 @@ export function Layout() {
       </div>
       <nav className={`side ${open ? "open" : ""}`} aria-label="Main">
         <div className="brand">
-          <span className="logo">{name.slice(0, 1).toUpperCase()}</span>
+          {me.tenant.branding.logoUrl ? (
+            <img className="logo" src={me.tenant.branding.logoUrl} alt="" width={30} height={30} />
+          ) : (
+            <span className="logo">{name.slice(0, 1).toUpperCase()}</span>
+          )}
           <span>{name}</span>
         </div>
         {link("/app", "Dashboard", true)}
@@ -36,6 +41,7 @@ export function Layout() {
         {can("manager") && link("/app/settings", "Settings")}
         <a href={`/r/${me.tenant.slug}`} target="_blank" rel="noreferrer">Guest menu ↗</a>
         <div className="foot">
+          <div className="powered"><ParosaMark size={16} dark /> <span>Parosa</span></div>
           <div style={{ color: "#fff" }}>{me.user.name}</div>
           <div>{ROLE_LABEL[me.user.role]}</div>
           <button className="btn sm" style={{ marginTop: 8, background: "var(--dark-2)", color: "#fff", borderColor: "var(--dark-3)" }} onClick={() => { signOut(); nav("/login"); }}>
