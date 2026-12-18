@@ -1,3 +1,5 @@
+import { apiUrl } from "./server";
+
 const TOKEN_KEY = "rs.token";
 
 export function getToken(): string | null {
@@ -19,7 +21,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   if (opts.body !== undefined) headers["content-type"] = "application/json";
   const token = getToken();
   if (opts.auth !== false && token) headers.authorization = `Bearer ${token}`;
-  const res = await fetch(path, { method: opts.method ?? (opts.body !== undefined ? "POST" : "GET"), headers, body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined });
+  const res = await fetch(apiUrl(path), { method: opts.method ?? (opts.body !== undefined ? "POST" : "GET"), headers, body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined });
   const text = await res.text();
   const data = text ? JSON.parse(text) : null;
   if (!res.ok) {
@@ -34,7 +36,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
 
 /** Subscribe to Server-Sent Events; returns an unsubscribe function. Reconnects automatically. */
 export function subscribe(url: string, onEvent: (data: unknown) => void, onReady?: () => void): () => void {
-  const es = new EventSource(url);
+  const es = new EventSource(apiUrl(url));
   es.addEventListener("order", (e) => {
     try {
       onEvent(JSON.parse((e as MessageEvent).data));

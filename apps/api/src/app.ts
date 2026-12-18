@@ -41,6 +41,23 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean; sendRa
 
   await app.register(rateLimit, { global: false });
 
+  // the phone and desktop apps load the web app from their own origin and call the API here.
+  // Logins travel in the Authorization header, never cookies, so no credentials are allowed.
+  const appOrigins = new Set(ctx.cfg.APP_ORIGINS.split(",").map((o) => o.trim()).filter(Boolean));
+  app.addHook("onRequest", async (req, reply) => {
+    const origin = req.headers.origin;
+    if (!origin || !appOrigins.has(origin) || !req.url.startsWith("/api/")) return;
+    reply.header("access-control-allow-origin", origin);
+    reply.header("vary", "Origin");
+    reply.header("access-control-expose-headers", "content-disposition, x-invoice-count");
+    if (req.method === "OPTIONS") {
+      reply.header("access-control-allow-methods", "GET, POST, PUT, PATCH, DELETE");
+      reply.header("access-control-allow-headers", "authorization, content-type");
+      reply.header("access-control-max-age", "600");
+      return reply.code(204).send();
+    }
+  });
+
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof HttpError) return reply.code(err.status).send({ error: err.code, message: err.message });
     const e = err as { statusCode?: number; message?: string };

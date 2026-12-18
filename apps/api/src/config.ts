@@ -36,6 +36,8 @@ const envSchema = z.object({
   ZOMATO_API_BASE: z.string().url().optional(),
   /** Print from the server to network printers on the local network. On by default for self-host only. */
   LAN_PRINTING: z.enum(["true", "false"]).optional(),
+  /** Origins of the Parosa phone and desktop apps, allowed to call the API from another origin. */
+  APP_ORIGINS: z.string().default("capacitor://localhost,https://localhost,app://parosa"),
   /** Folder with the built web app to serve (production). */
   WEB_DIST: z.string().optional(),
   LOG_LEVEL: z.string().default("info"),

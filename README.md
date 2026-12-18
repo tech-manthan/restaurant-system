@@ -88,6 +88,31 @@ Put the printed key in the customer's `.env` as `LICENSE_KEY`, with the vendor's
 
 Amounts are always computed on the server from the menu; the browser's prices are never trusted.
 
+## Phone and desktop apps
+
+All three apps carry the same web app inside them, built for their use, so every module works in them the moment it works on the web. Each app talks to the Parosa cloud by default (`VITE_API_BASE` in `apps/web/.env.guest`, `.env.staff`, `.env.desktop`; the address there is a placeholder until the cloud has its real domain), and staff can sign in to a restaurant's own server instead.
+
+| App | Folder | What it is |
+| --- | --- | --- |
+| **Parosa** (guests) | `apps/mobile-guest` | Android and iOS. Scan the table's QR code or open a restaurant's link, then the usual menu, ordering, payment and bill. A restaurant on its own server is opened only after the guest says yes once. |
+| **Parosa Staff** (waiters, cashiers, managers) | `apps/mobile-staff` | Android and iOS. Sign in with the server, restaurant and login; POS, floor, kitchen and back office as on the web. Plain http is allowed only for a server on the restaurant's own network. |
+| **Parosa desktop** | `apps/desktop` | Windows, macOS and Linux (Electron). The staff app in its own window, a full-screen kitchen mode (Ctrl+K), and direct printing to network thermal printers and cash drawers from the computer, even on the cloud plan. |
+
+Build them:
+
+```bash
+# phone apps (needs Android Studio for Android, Xcode on a Mac for iOS)
+cd apps/mobile-guest && pnpm sync && npx cap open android
+cd apps/mobile-staff && pnpm sync && npx cap open ios
+python3 scripts/app-icons.py apps/mobile-guest apps/mobile-staff   # Parosa icons and splash
+
+# desktop
+cd apps/desktop && pnpm start        # run it
+cd apps/desktop && pnpm dist         # installers for this computer's system
+```
+
+The API allows these apps' origins (`APP_ORIGINS`, default `capacitor://localhost,https://localhost,app://parosa`) and nothing else from other origins. Logins travel in the Authorization header, never cookies. Publishing to the Play Store and App Store needs the restaurant's own developer accounts and signing keys.
+
 ## Restaurant website
 
 Turn on **Website builder** and fill in **Website**: headline, about, cover and gallery photos, opening hours, address, map, phone and social links, with three looks (classic, bold, minimal). The page lives at `/s/<restaurant-address>`, shows the live menu with prices and sold-out dishes, an "Open now" badge, and Order online / Book a table buttons when those modules are on. Every link and photo must be `https://`; text is shown as text, never as HTML. Pointing a custom domain at the page is a hosting step for later.

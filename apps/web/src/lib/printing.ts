@@ -63,7 +63,18 @@ export function browserPrint(text: string, widthMm: 58 | 80) {
   }, 50);
 }
 
+/** The Parosa desktop app can reach printers on the restaurant's network itself. */
+interface DesktopBridge { printRaw(host: string, port: number, base64: string): Promise<void> }
+export const desktop = (): DesktopBridge | undefined => (window as unknown as { parosaDesktop?: DesktopBridge }).parosaDesktop;
+
 export async function printTicket(p: Printer, kind: Kind, orderId?: string, opts: { ask?: boolean } = {}) {
+  const d = desktop();
+  if (p.connection === "network" && d) {
+    const q = new URLSearchParams({ printerId: p.id, kind, ...(orderId ? { orderId } : {}) });
+    const t = await api<{ base64: string; copies: number }>(`/api/hardware/ticket?${q}`);
+    for (let i = 0; i < t.copies; i++) await d.printRaw(p.host, p.port, t.base64);
+    return;
+  }
   if (p.connection === "network") {
     await api("/api/hardware/print", { body: { printerId: p.id, kind, orderId } });
     return;
@@ -79,6 +90,12 @@ export async function printTicket(p: Printer, kind: Kind, orderId?: string, opts
 }
 
 export async function openDrawer(p: Printer) {
+  const d = desktop();
+  if (p.connection === "network" && d) {
+    // ESC p 0 25 250: pulse the drawer on pin 2
+    await d.printRaw(p.host, p.port, btoa(String.fromCharCode(0x1b, 0x40, 0x1b, 0x70, 0, 25, 250)));
+    return;
+  }
   const r = await api<{ ok?: boolean; base64?: string }>("/api/hardware/drawer", { body: { printerId: p.id } });
   if (r.base64 && p.connection === "serial") await writeSerial(fromBase64(r.base64), false);
 }

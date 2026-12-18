@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { PRINTER_CONNECTIONS, type Printer, type Station } from "@parosa/shared";
 import { api } from "../lib/api";
-import { openDrawer, printTicket, serialSupported } from "../lib/printing";
+import { desktop, openDrawer, printTicket, serialSupported } from "../lib/printing";
 import type { Category } from "../lib/types";
 import { useSession } from "../session";
 import { Empty, Field, Loading, Modal, useAsync } from "../components/ui";
@@ -65,7 +65,7 @@ export function HardwarePage() {
             </tbody>
           </table>
         )}
-        {!status.data.lanPrinting && <div className="small muted">Network printers need Parosa running on a server inside your restaurant. On the hosted cloud, use USB or Bluetooth from Chrome, or the browser's print window.</div>}
+        {!status.data.lanPrinting && !desktop() && <div className="small muted">Network printers need Parosa running on a server inside your restaurant, or the Parosa desktop app on a computer there. Otherwise use USB or Bluetooth from Chrome, or the browser's print window.</div>}
       </div>
 
       <div className="card pad stack">
@@ -89,7 +89,7 @@ export function HardwarePage() {
         <PrinterForm
           p={edit}
           stations={hw.stations}
-          lan={status.data.lanPrinting}
+          lan={status.data.lanPrinting || Boolean(desktop())}
           onClose={() => setEdit(null)}
           onSave={async (p) => { await save({ printers: hw.printers.some((x) => x.id === p.id) ? hw.printers.map((x) => (x.id === p.id ? p : x)) : [...hw.printers, p] }); setEdit(null); }}
           onRemove={async () => { await save({ printers: hw.printers.filter((x) => x.id !== edit.id) }); setEdit(null); }}

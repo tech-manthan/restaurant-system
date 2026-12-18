@@ -1,0 +1,22 @@
+{
+  "name": "@parosa/mobile-guest",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Parosa phone app (Android and iOS). It carries the Parosa web app, built for guest use, inside a Capacitor shell.",
+  "scripts": {
+    "build:web": "pnpm --filter @parosa/web build:guest-app",
+    "sync": "pnpm build:web && cap sync",
+    "android": "pnpm sync && cap open android",
+    "ios": "pnpm sync && cap open ios",
+    "test": "node --test test/*.test.mjs",
+    "typecheck": "echo no typescript here"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/ios": "^8.7.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1"
+  }
+}

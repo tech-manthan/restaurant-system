@@ -95,3 +95,24 @@ describe("accounts and tenancy", () => {
     expect(JSON.stringify(raw.rows[0].secrets)).not.toContain("supersecretvalue");
   });
 });
+
+describe("app origins (CORS)", () => {
+  it("lets the phone and desktop apps call the API, and no one else", async () => {
+    const env2 = await setup();
+    try {
+      const pre = await env2.app.inject({ method: "OPTIONS", url: "/api/auth/login", headers: { origin: "capacitor://localhost", "access-control-request-method": "POST" } });
+      expect(pre.statusCode).toBe(204);
+      expect(pre.headers["access-control-allow-origin"]).toBe("capacitor://localhost");
+      expect(pre.headers["access-control-allow-headers"]).toContain("authorization");
+      expect(pre.headers["access-control-allow-credentials"]).toBeUndefined();
+      const ok = await env2.app.inject({ url: "/api/health", headers: { origin: "app://parosa" } });
+      expect(ok.headers["access-control-allow-origin"]).toBe("app://parosa");
+      const evil = await env2.app.inject({ url: "/api/health", headers: { origin: "https://evil.example" } });
+      expect(evil.headers["access-control-allow-origin"]).toBeUndefined();
+      const evilPre = await env2.app.inject({ method: "OPTIONS", url: "/api/auth/login", headers: { origin: "https://evil.example", "access-control-request-method": "POST" } });
+      expect(evilPre.headers["access-control-allow-origin"]).toBeUndefined();
+    } finally {
+      await env2.close();
+    }
+  });
+});

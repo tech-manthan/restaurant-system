@@ -1,0 +1,7 @@
+{
+  "appId": "in.parosa.staff",
+  "appName": "Parosa Staff",
+  "webDir": "../web/dist-staff",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https", "cleartext": true }
+}

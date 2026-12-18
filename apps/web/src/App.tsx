@@ -21,6 +21,8 @@ import { SitePage } from "./guest/Site";
 import { GuestOrder } from "./guest/GuestOrder";
 import { GuestInvoice } from "./guest/GuestInvoice";
 import { Landing } from "./Landing";
+import { AppHome } from "./guest/AppHome";
+import { FLAVOR } from "./lib/server";
 import type { ReactNode } from "react";
 
 function RequireStaff({ children }: { children: ReactNode }) {
@@ -57,7 +59,7 @@ export function App() {
         element={
           <SessionProvider>
             <Routes>
-              <Route path="/" element={<Landing />} />
+              <Route path="/" element={FLAVOR === "guest" ? <AppHome /> : FLAVOR === "web" ? <Landing /> : <Navigate to="/app" replace />} />
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
               <Route path="/kitchen" element={<RequireStaff><KitchenPage /></RequireStaff>} />

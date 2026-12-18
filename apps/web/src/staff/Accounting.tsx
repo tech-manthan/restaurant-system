@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { AccountingSettings } from "@parosa/shared";
 import { api, getToken } from "../lib/api";
+import { apiUrl } from "../lib/server";
 import { today } from "../lib/format";
 import { useSession } from "../session";
 import { Field } from "../components/ui";
@@ -41,7 +42,7 @@ export function AccountingPage() {
   async function download(format: string) {
     setErr("");
     setMsg("");
-    const r = await fetch(`/api/accounting/export?format=${format}&from=${from}&to=${to}`, { headers: { authorization: `Bearer ${getToken()}` } });
+    const r = await fetch(apiUrl(`/api/accounting/export?format=${format}&from=${from}&to=${to}`), { headers: { authorization: `Bearer ${getToken()}` } });
     if (!r.ok) {
       setErr((await r.json().catch(() => ({}))).message ?? "The export didn't work");
       return;

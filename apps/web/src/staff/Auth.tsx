@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
+import { DEFAULT_SERVER, isApp, normaliseServer, serverBase, setServerBase } from "../lib/server";
 import { useSession } from "../session";
 import { Field } from "../components/ui";
 import { ParosaWordmark } from "../components/Logo";
@@ -13,12 +14,22 @@ export function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [server, setServer] = useState(serverBase() === DEFAULT_SERVER ? "" : serverBase());
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
+      if (isApp) {
+        // staff apps can use the restaurant's own server, even on its local network
+        const s = server.trim() ? normaliseServer(server, { allowLocalHttp: true }) : DEFAULT_SERVER;
+        if (s === null) throw new Error("Use the server's address, like https://pos.myrestaurant.in or http://192.168.1.10:8080");
+        setServerBase(s);
+        await api("/api/meta", { auth: false }).catch(() => {
+          throw new Error("Couldn't reach that server. Check the address and the internet connection.");
+        });
+      }
       const r = await api<{ token: string; tenantSlug: string }>("/api/auth/login", { body: { slug: slug.trim(), email: email.trim(), password }, auth: false });
       localStorage.setItem("rs.slug", r.tenantSlug);
       await signIn(r.token);
@@ -36,6 +47,11 @@ export function Login() {
         <ParosaWordmark size={32} />
         <h1>Staff sign in</h1>
         {error && <div className="error" role="alert">{error}</div>}
+        {isApp && (
+          <Field label="Server" hint={DEFAULT_SERVER ? "Leave empty for the Parosa cloud. Restaurants on their own server enter its address." : "Your restaurant's Parosa server address."}>
+            <input className="input" value={server} onChange={(e) => setServer(e.target.value)} placeholder={DEFAULT_SERVER || "https://"} autoCapitalize="none" inputMode="url" />
+          </Field>
+        )}
         <Field label="Restaurant address" hint="The short name in your restaurant's link, like spice-route">
           <input className="input" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase())} required autoCapitalize="none" />
         </Field>
@@ -63,12 +79,22 @@ export function Signup() {
   const [slugTouched, setSlugTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [server, setServer] = useState(serverBase() === DEFAULT_SERVER ? "" : serverBase());
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
+      if (isApp) {
+        // staff apps can use the restaurant's own server, even on its local network
+        const s = server.trim() ? normaliseServer(server, { allowLocalHttp: true }) : DEFAULT_SERVER;
+        if (s === null) throw new Error("Use the server's address, like https://pos.myrestaurant.in or http://192.168.1.10:8080");
+        setServerBase(s);
+        await api("/api/meta", { auth: false }).catch(() => {
+          throw new Error("Couldn't reach that server. Check the address and the internet connection.");
+        });
+      }
       const r = await api<{ token: string; tenantSlug: string }>("/api/auth/signup", { body: f, auth: false });
       localStorage.setItem("rs.slug", r.tenantSlug);
       await signIn(r.token);

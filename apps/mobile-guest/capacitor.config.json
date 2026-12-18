@@ -1,0 +1,7 @@
+{
+  "appId": "in.parosa.guest",
+  "appName": "Parosa",
+  "webDir": "../web/dist-guest",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https", "cleartext": false }
+}

@@ -1,0 +1,43 @@
+{
+  "name": "@parosa/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Parosa desktop app for Windows, macOS and Linux: POS, kitchen screen and back office, with direct printing to network thermal printers.",
+  "type": "module",
+  "main": "src/main.mjs",
+  "scripts": {
+    "build:web": "pnpm --filter @parosa/web build:desktop && rm -rf web && cp -r ../web/dist-desktop web",
+    "start": "pnpm build:web && electron .",
+    "dist": "pnpm build:web && electron-builder",
+    "test": "node --test test/*.test.mjs",
+    "typecheck": "echo no typescript here"
+  },
+  "build": {
+    "appId": "in.parosa.desktop",
+    "productName": "Parosa",
+    "files": [
+      "src/**",
+      "web/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.business"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Office"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}
