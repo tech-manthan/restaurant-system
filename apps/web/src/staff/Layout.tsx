@@ -48,6 +48,8 @@ export function Layout() {
         {has("coupons") && can("manager") && link("/app/coupons", "Coupons")}
         {has("delivery_sync") && can("manager") && link("/app/delivery", "Delivery")}
         {has("reports") && can("manager") && link("/app/reports", "Reports")}
+        {has("ai_insights") && can("manager") && link("/app/insights", "Insights")}
+        {has("hardware") && can("manager") && link("/app/hardware", "Printers & hardware")}
         {can("manager") && link("/app/settings", "Settings")}
         <a href={`/r/${me.tenant.slug}`} target="_blank" rel="noreferrer">Guest menu ↗</a>
         <div className="foot">

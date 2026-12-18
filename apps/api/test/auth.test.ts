@@ -80,7 +80,7 @@ describe("accounts and tenancy", () => {
     const off = await env.app.inject({ method: "PATCH", url: "/api/tenant/modules", headers: auth(token), payload: { kds: false } });
     expect(off.json().modules.find((m: { key: string }) => m.key === "kds").enabled).toBe(false);
     expect((await env.app.inject({ url: "/api/kitchen/orders", headers: auth(token) })).statusCode).toBe(403);
-    const planned = await env.app.inject({ method: "PATCH", url: "/api/tenant/modules", headers: auth(token), payload: { ai_insights: true } });
+    const planned = await env.app.inject({ method: "PATCH", url: "/api/tenant/modules", headers: auth(token), payload: { website_builder: true } });
     expect(planned.statusCode).toBe(409);
   });
 

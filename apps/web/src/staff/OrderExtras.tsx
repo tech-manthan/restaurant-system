@@ -4,6 +4,7 @@ import { inr } from "../lib/format";
 import type { Order } from "../lib/types";
 import { useSession } from "../session";
 import { useAsync } from "../components/ui";
+import { openDrawer, printTicket } from "../lib/printing";
 
 /** Coupon and points on an unpaid bill. */
 export function Discounts({ order, onChanged }: { order: Order; onChanged: (o: Order) => void }) {
@@ -116,5 +117,33 @@ export function WhatsAppBill({ order }: { order: Order }) {
       </div>
       {msg && <div className={msg.ok ? "success" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</div>}
     </form>
+  );
+}
+
+/** Print buttons on an order: the bill, the kitchen ticket and the cash drawer. */
+export function PrintButtons({ order }: { order: Order }) {
+  const { me, can } = useSession();
+  const printers = me?.tenant.settings.hardware.printers ?? [];
+  const [err, setErr] = useState("");
+  const bill = printers.find((p) => p.role === "receipt");
+  const kot = printers.filter((p) => p.role === "kitchen");
+  const go = async (fn: () => Promise<unknown>) => {
+    setErr("");
+    try {
+      await fn();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+  if (!printers.length) return null;
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <div className="row wrap">
+        {bill && can("manager", "cashier", "waiter") && <button className="btn sm" onClick={() => void go(() => printTicket(bill, "receipt", order.id, { ask: true }))}>Print bill</button>}
+        {kot.length > 0 && <button className="btn sm" onClick={() => void go(async () => { for (const p of kot) await printTicket(p, "kot", order.id, { ask: true }); })}>Print kitchen ticket</button>}
+        {bill?.openDrawer && can("manager", "cashier") && <button className="btn sm" onClick={() => void go(() => openDrawer(bill))}>Open drawer</button>}
+      </div>
+      {err && <div className="error small" role="alert">{err}</div>}
+    </div>
   );
 }

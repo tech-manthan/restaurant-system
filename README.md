@@ -88,6 +88,24 @@ Put the printed key in the customer's `.env` as `LICENSE_KEY`, with the vendor's
 
 Amounts are always computed on the server from the menu; the browser's prices are never trusted.
 
+## Insights
+
+Turn on **AI insights** for an **Insights** page built from the restaurant's own paid orders, computed on its own server with nothing sent anywhere:
+
+- **Menu engineering**: each dish sorted by popularity against margin (popular and profitable, popular with a low margin, profitable but rarely ordered, neither). With recipe-linked inventory on, margins use real ingredient cost and dishes over 35% food cost are flagged with the price that brings them back.
+- **Price and menu ideas** per dish, rounded to ₹5, offered as suggestions to check.
+- **Busy hours** by weekday and hour, the quietest trading slots, a 7-day forecast from the same weekdays, and dishes up or down 30% or more against the week before.
+
+## Printers, cash drawer and kitchen tablets
+
+Turn on **Printers & hardware** to add printers for bills and kitchen tickets:
+
+- **Through the browser**: any printer, using the print window with a 58 or 80 mm slip layout.
+- **USB or Bluetooth from Chrome**: ESC/POS thermal printers through Web Serial, with no extra software.
+- **Network printers** (port 9100): the server prints directly when Parosa runs inside the restaurant (`DEPLOY_MODE=selfhost`, or `LAN_PRINTING=true`). Only private addresses (10.x, 172.16-31.x, 192.168.x) and ports 9100-9109 are accepted, and the hosted cloud never opens these connections.
+- Kitchen printers can print a ticket for every POS order, bill printers can print when payment is taken, and a cash drawer plugged into a bill printer opens for cash payments.
+- **Kitchen stations** split dishes by menu section (say the bar sees only drinks). Each kitchen tablet picks its station, and can stay awake and go full screen.
+
 ## Several outlets
 
 Turn on **Multi-outlet** and the owner gets an **Outlets** page.

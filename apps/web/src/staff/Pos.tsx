@@ -4,6 +4,7 @@ import { addLine, estimate, itemCount, setQty, toOrderItems, unitPrice, type Car
 import { inr } from "../lib/format";
 import type { Category, DiningTable, MenuItem, Order } from "../lib/types";
 import { useSession } from "../session";
+import { autoPrint } from "../lib/printing";
 import { isNetworkError, isOffline, loadBundle, queueBill, refreshBundle, type QueuedBill } from "../lib/offline";
 import { AddonPicker } from "../components/AddonPicker";
 import { Empty, Loading, Modal, Veg, useAsync } from "../components/ui";
@@ -76,6 +77,10 @@ export function PosPage() {
       const o = await api<Order>("/api/orders", { body: draft() });
       clear();
       setPlaced(o);
+      if (has("hardware")) {
+        const problems = await autoPrint(me!.tenant.settings.hardware.printers, "kot", o.id);
+        if (problems.length) setError(`Sent to the kitchen, but the ticket didn't print: ${problems.join("; ")}`);
+      }
     } catch (e) {
       if (offlineOn && isNetworkError(e)) setOfflineAsk(true);
       else setError(isNetworkError(e) ? "No internet connection. The order wasn't sent." : (e as Error).message);

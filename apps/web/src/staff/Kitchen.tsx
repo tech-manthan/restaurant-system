@@ -29,7 +29,25 @@ function beep() {
 
 export function KitchenPage() {
   const { me, has, can } = useSession();
-  const res = useAsync(() => api<{ orders: Order[] }>("/api/kitchen/orders"), []);
+  const stations = has("hardware") ? me?.tenant.settings.hardware.stations ?? [] : [];
+  const [station, setStation] = useState(() => localStorage.getItem("parosa.kds.station") ?? "");
+  const stationOk = stations.some((s) => s.id === station) ? station : "";
+  const res = useAsync(() => api<{ orders: Order[] }>(`/api/kitchen/orders${stationOk ? `?station=${encodeURIComponent(stationOk)}` : ""}`), [stationOk]);
+  const [awake, setAwake] = useState(false);
+  // a kitchen tablet should stay on while the screen is open
+  useEffect(() => {
+    if (!awake) return;
+    let lock: { release: () => Promise<void> } | null = null;
+    const wl = (navigator as unknown as { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } }).wakeLock;
+    const get = () => wl?.request("screen").then((l) => { lock = l; }).catch(() => {});
+    void get();
+    const again = () => { if (document.visibilityState === "visible") void get(); };
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      document.removeEventListener("visibilitychange", again);
+      void lock?.release();
+    };
+  }, [awake]);
   const [, tick] = useState(0);
   const [sound, setSound] = useState(false);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
@@ -88,6 +106,16 @@ export function KitchenPage() {
           <span style={{ color: "#94a3b8" }}>{name}</span>
         </div>
         <div className="row">
+          {stations.length > 0 && (
+            <select className="input" style={{ maxWidth: 180 }} aria-label="Station" value={stationOk} onChange={(e) => { setStation(e.target.value); localStorage.setItem("parosa.kds.station", e.target.value); }}>
+              <option value="">All stations</option>
+              {stations.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          )}
+          <label className="check" style={{ color: "#cbd5e1" }}>
+            <input type="checkbox" checked={awake} onChange={(e) => setAwake(e.target.checked)} /> Keep screen on
+          </label>
+          <button className="btn sm" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})}>Full screen</button>
           <label className="check" style={{ color: "#cbd5e1" }}>
             <input type="checkbox" checked={sound} onChange={(e) => { setSound(e.target.checked); if (e.target.checked) beep(); }} /> Sound for new orders
           </label>

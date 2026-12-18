@@ -34,6 +34,8 @@ const envSchema = z.object({
   DELIVERY_MODE: z.enum(["mock", "live"]).default("mock"),
   SWIGGY_API_BASE: z.string().url().optional(),
   ZOMATO_API_BASE: z.string().url().optional(),
+  /** Print from the server to network printers on the local network. On by default for self-host only. */
+  LAN_PRINTING: z.enum(["true", "false"]).optional(),
   /** Folder with the built web app to serve (production). */
   WEB_DIST: z.string().optional(),
   LOG_LEVEL: z.string().default("info"),

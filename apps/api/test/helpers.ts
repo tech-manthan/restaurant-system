@@ -18,7 +18,7 @@ export interface TestEnv {
 }
 
 /** A fresh database + app per test file. */
-export async function setup(env: Record<string, string> = {}, opts: { licence?: LicenceState; fetchFn?: typeof fetch } = {}): Promise<TestEnv> {
+export async function setup(env: Record<string, string> = {}, opts: { licence?: LicenceState; fetchFn?: typeof fetch; sendRaw?: import("../src/hardware/printer").RawSender } = {}): Promise<TestEnv> {
   const name = `rs_test_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
   const admin = new pg.Client({ connectionString: BASE });
   await admin.connect();
@@ -31,7 +31,7 @@ export async function setup(env: Record<string, string> = {}, opts: { licence?: 
   const bus = new EventBus(url);
   await bus.start();
   const ctx: AppContext = { cfg, db, bus, licence: opts.licence ?? { valid: true }, payments: makeProviderFactory(cfg, opts.fetchFn) };
-  const app = await buildApp(ctx);
+  const app = await buildApp(ctx, { sendRaw: opts.sendRaw });
   await app.ready();
   return {
     app,

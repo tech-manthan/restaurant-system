@@ -118,7 +118,18 @@ export async function orderRoutes(app: FastifyInstance, ctx: AppContext) {
        ORDER BY created_at`,
       [t.id],
     );
-    return { orders: await loadOrders(ctx.db, r.rows) };
+    const orders = await loadOrders(ctx.db, r.rows);
+    // a kitchen station (say the bar) sees only its own dishes
+    const stationId = (req.query as { station?: string }).station;
+    const station = stationId ? t.settings.hardware.stations.find((s) => s.id === stationId) : undefined;
+    if (!station?.categoryIds.length) return { orders };
+    const cats = await ctx.db.query<{ id: string }>("SELECT id FROM menu_items WHERE tenant_id=$1 AND category_id = ANY($2::uuid[])", [t.id, station.categoryIds]);
+    const mine = new Set(cats.rows.map((c) => c.id));
+    return {
+      orders: orders
+        .map((o) => ({ ...o, items: o.items.filter((i) => i.menu_item_id && mine.has(i.menu_item_id)) }))
+        .filter((o) => o.items.length > 0),
+    };
   });
 
   // live events for POS / kitchen / dashboard. EventSource can't send headers, so the token comes as ?access_token=

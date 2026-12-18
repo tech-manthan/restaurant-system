@@ -9,3 +9,5 @@ export * from "./rewards";
 export * from "./delivery";
 export * from "./offline";
 export * from "./outlets";
+export * from "./insights";
+export * from "./hardware";

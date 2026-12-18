@@ -247,3 +247,12 @@ table.data tr.click:hover td { background: var(--brand-tint); }
 .danger-text { color: #b91c1c; }
 .offline-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 14px; background: var(--info-soft); color: #1e3a8a; font-size: 14px; }
 .offline-bar.down { background: var(--warn-soft); color: var(--warn); }
+.heat { border-collapse: separate; border-spacing: 3px; }
+.heat td { width: 34px; height: 28px; text-align: center; font-size: 12px; border-radius: 4px; background: color-mix(in srgb, var(--brand) calc(var(--a, 0) * 100%), transparent); }
+.heat th { font-weight: 500; color: var(--muted, #6b7280); padding: 0 4px; }
+.bar { height: 10px; border-radius: 5px; background: var(--surface-2, #f1f5f9); overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--brand); }
+.dish-class.star { border-top: 3px solid #15803d; }
+.dish-class.plowhorse { border-top: 3px solid #b45309; }
+.dish-class.puzzle { border-top: 3px solid #1d4ed8; }
+.dish-class.dog { border-top: 3px solid #9ca3af; }

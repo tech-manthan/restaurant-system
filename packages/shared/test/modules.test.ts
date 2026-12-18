@@ -21,7 +21,7 @@ describe("modules", () => {
   });
 
   it("never enables a planned module even if switched on", () => {
-    expect(isModuleEnabled("ai_insights", { ai_insights: true })).toBe(false);
+    expect(isModuleEnabled("website_builder", { website_builder: true })).toBe(false);
   });
 });
 

@@ -69,8 +69,8 @@ export const MODULES: Record<ModuleKey, ModuleDef> = {
   supplier_pos: { key: "supplier_pos", name: "Supplier purchase orders", description: "Raise and receive purchase orders.", status: "available", defaultOn: false, requires: ["inventory"] },
   reservations: { key: "reservations", name: "Reservations & waitlist", description: "Table bookings and walk-in waitlist.", status: "available", defaultOn: false },
   staff_shifts: { key: "staff_shifts", name: "Shifts, attendance & tips", description: "Rosters, clock-in and tip sharing.", status: "available", defaultOn: false, requires: ["staff"] },
-  ai_insights: { key: "ai_insights", name: "AI insights", description: "Dish performance, peak hours and pricing hints.", status: "planned", defaultOn: false, requires: ["reports"] },
-  hardware: { key: "hardware", name: "Printers & hardware", description: "Thermal printers, cash drawer and KDS tablets.", status: "planned", defaultOn: false },
+  ai_insights: { key: "ai_insights", name: "AI insights", description: "Dish performance, peak hours and pricing hints.", status: "available", defaultOn: false, requires: ["reports"] },
+  hardware: { key: "hardware", name: "Printers & hardware", description: "Thermal printers, cash drawer and KDS tablets.", status: "available", defaultOn: false },
   website_builder: { key: "website_builder", name: "Website builder", description: "A simple restaurant website.", status: "planned", defaultOn: false },
   accounting_export: { key: "accounting_export", name: "Tally/Zoho export", description: "Export sales to Tally or Zoho Books.", status: "planned", defaultOn: false, requires: ["invoices"] },
 };

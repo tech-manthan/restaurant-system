@@ -7,7 +7,8 @@ import type { Order } from "../lib/types";
 import { useSession } from "../session";
 import { Modal, PayBadge, StatusBadge, Veg } from "../components/ui";
 import { MoveTable, SplitBill } from "./SplitBill";
-import { Discounts, WhatsAppBill } from "./OrderExtras";
+import { Discounts, PrintButtons, WhatsAppBill } from "./OrderExtras";
+import { autoPrint } from "../lib/printing";
 
 const NEXT_LABEL: Partial<Record<OrderStatus, string>> = {
   accepted: "Accept",
@@ -46,6 +47,10 @@ export function OrderDetail({ order, onClose, onChanged }: { order: Order; onClo
     run(async () => {
       const r = await api<{ order: Order }>(`/api/orders/${order.id}/payments`, { body: { method } });
       onChanged(r.order);
+      if (has("hardware") && r.order.payment_status === "paid") {
+        const problems = await autoPrint(me?.tenant.settings.hardware.printers ?? [], "receipt", order.id);
+        if (problems.length) setError(`Paid. The bill didn't print: ${problems.join("; ")}`);
+      }
     });
 
   const invoice = () =>
@@ -139,6 +144,7 @@ export function OrderDetail({ order, onClose, onChanged }: { order: Order; onClo
           </div>
         )}
 
+        {has("hardware") && order.status !== "cancelled" && <PrintButtons order={order} />}
         {has("whatsapp_bills") && order.status !== "cancelled" && can("manager", "cashier", "waiter") && <WhatsAppBill order={order} />}
 
         <div className="row">

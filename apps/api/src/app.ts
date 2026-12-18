@@ -18,11 +18,14 @@ import { rewardRoutes } from "./routes/rewards";
 import { deliveryRoutes } from "./routes/delivery";
 import { offlineRoutes } from "./routes/offline";
 import { orgRoutes } from "./routes/org";
+import { insightRoutes } from "./routes/insights";
+import { hardwareRoutes } from "./routes/hardware";
+import type { RawSender } from "./hardware/printer";
 import { staffingRoutes } from "./routes/staffing";
 import { tableRoutes } from "./routes/tables";
 import { webhookRoutes } from "./routes/webhooks";
 
-export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {}): Promise<FastifyInstance> {
+export async function buildApp(ctx: AppContext, opts: { logger?: boolean; sendRaw?: RawSender } = {}): Promise<FastifyInstance> {
   const app = Fastify({
     logger: opts.logger
       ? {
@@ -74,6 +77,8 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {})
   await deliveryRoutes(app, ctx);
   await offlineRoutes(app, ctx);
   await orgRoutes(app, ctx);
+  await insightRoutes(app, ctx);
+  await hardwareRoutes(app, ctx, opts.sendRaw);
   await staffingRoutes(app, ctx);
   await publicRoutes(app, ctx);
   await webhookRoutes(app, ctx);
