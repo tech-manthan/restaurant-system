@@ -8,7 +8,7 @@ import { EventEmitter } from "node:events";
  */
 export interface OrderEvent {
   tenantId: string;
-  type: "order.created" | "order.updated" | "order.paid";
+  type: "order.created" | "order.updated" | "order.paid" | "floor.changed";
   orderId: string;
   publicToken: string;
   status: string;
@@ -17,6 +17,11 @@ export interface OrderEvent {
 }
 
 const CHANNEL = "rs_events";
+
+/** A change on the floor (a call, a booking, the waitlist) that staff screens should refresh for. */
+export function floorEvent(tenantId: string): OrderEvent {
+  return { tenantId, type: "floor.changed", orderId: "", publicToken: "", status: "", paymentStatus: "", kitchenVisible: false };
+}
 
 export class EventBus {
   private emitter = new EventEmitter();

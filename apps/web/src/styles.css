@@ -206,3 +206,31 @@ table.data tr.click:hover td { background: var(--brand-tint); }
 .badge.po-ordered, .badge.po-partial { background: var(--warn-soft); color: var(--warn); }
 .badge.po-received { background: var(--ok-soft); color: var(--ok); }
 .badge.po-draft { background: var(--info-soft); color: var(--info); }
+
+/* floor plan */
+.floor { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; aspect-ratio: 16 / 10; min-height: 320px; overflow: hidden; touch-action: none;
+  background-image: radial-gradient(var(--border) 1px, transparent 1px); background-size: 24px 24px; }
+.floor.editing { outline: 2px dashed var(--brand); }
+.ftable { position: absolute; transform: translate(-50%, -50%); width: 76px; height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border: 2px solid var(--border); background: var(--surface); border-radius: 10px; cursor: pointer; font: inherit; color: var(--ink); }
+.ftable.round { border-radius: 50%; width: 70px; height: 70px; }
+.ftable.long { width: 118px; }
+.ftable.free { border-color: var(--ok); }
+.ftable.occupied { background: var(--warn-soft); border-color: var(--warn); }
+.ftable.reserved { background: var(--info-soft); border-color: var(--info); }
+.ftable.attention { background: var(--err-soft); border-color: var(--err); animation: pulse 1.2s ease-in-out infinite; }
+.ftable.sel { box-shadow: 0 0 0 3px var(--brand); }
+.floor.editing .ftable { cursor: grab; animation: none; }
+.ftable .ping { position: absolute; top: -8px; right: -8px; background: var(--err); color: #fff; border-radius: 999px; width: 20px; height: 20px; font-size: 12px; display: grid; place-items: center; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 2px solid var(--ok); }
+.dot.occupied { background: var(--warn-soft); border-color: var(--warn); }
+.dot.reserved { background: var(--info-soft); border-color: var(--info); }
+.dot.attention { background: var(--err-soft); border-color: var(--err); }
+.call-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--err-soft); flex-wrap: wrap; }
+.call-row.acknowledged { background: var(--warn-soft); }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.15); } }
+@media (prefers-reduced-motion: reduce) { .ftable.attention { animation: none; } }
+.badge.res-requested { background: var(--warn-soft); color: var(--warn); }
+.badge.res-booked { background: var(--info-soft); color: var(--info); }
+.badge.res-seated { background: var(--ok-soft); color: var(--ok); }
+.badge.res-cancelled, .badge.res-no_show { background: var(--err-soft); color: var(--err); }

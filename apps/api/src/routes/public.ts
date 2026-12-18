@@ -1,9 +1,13 @@
 import type { FastifyInstance } from "fastify";
-import { placeOrderInput } from "@parosa/shared";
+import { callInput, publicReservationInput, placeOrderInput } from "@parosa/shared";
 import { z } from "zod";
 import { tenantById, tenantBySlug, type AppContext } from "../context";
-import { withTx } from "../db";
-import { conflict, forbidden, notFound } from "../errors";
+import { nextCounter, withTx } from "../db";
+import { floorEvent } from "../events";
+import { randomToken } from "../security";
+import { listSplits } from "../services/splits";
+import { assertTableFree } from "./floor";
+import { badRequest, conflict, forbidden, notFound } from "../errors";
 import { MockProvider } from "../payments";
 import { streamEvents } from "../sse";
 import { captureOnlinePayment, failOnlinePayment, startOnlinePayment } from "../services/payments";
@@ -74,7 +78,10 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get<{ Params: { token: string } }>("/api/public/orders/:token", async (req) => {
     const o = await getOrderByToken(ctx.db, req.params.token);
     const t = await tenantById(ctx, o.tenant_id);
-    return { order: guestView(o), restaurant: publicTenant(t) };
+    const splits = has(t, "split_bills")
+      ? (await listSplits(ctx.db, t.id, o.id)).map((s) => ({ id: s.id, label: s.label, amountPaise: s.amount_paise, status: s.status, items: s.items.map((i) => ({ name: i.name, qty: i.qty })) }))
+      : [];
+    return { order: guestView(o), restaurant: publicTenant(t), splits };
   });
 
   app.get<{ Params: { token: string } }>("/api/public/orders/:token/stream", async (req, reply) => {
@@ -83,9 +90,10 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   app.post<{ Params: { token: string } }>("/api/public/orders/:token/pay", { config: { rateLimit: { max: 20, timeWindow: "10 minutes" } } }, async (req) => {
+    const { splitId } = parse(z.object({ splitId: z.uuid().optional() }), req.body ?? {});
     const o = await getOrderByToken(ctx.db, req.params.token);
     const t = await tenantById(ctx, o.tenant_id);
-    return startOnlinePayment(ctx, t, o.id);
+    return startOnlinePayment(ctx, t, o.id, splitId);
   });
 
   const verifyInput = z.object({
@@ -132,6 +140,104 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
       return { razorpay_order_id: v.providerOrderId, razorpay_payment_id: v.paymentId, razorpay_signature: v.signature };
     });
   }
+
+  // ---------- call a waiter from the table QR page ----------
+  app.post<{ Params: { slug: string; token: string } }>(
+    "/api/public/r/:slug/tables/:token/call",
+    { config: { rateLimit: { max: 12, timeWindow: "10 minutes" } } },
+    async (req, reply) => {
+      const t = await tenantBySlug(ctx, req.params.slug);
+      requireModule(t, "tables_waiter");
+      const { kind } = parse(callInput, req.body ?? {});
+      const tb = await ctx.db.query<{ id: string }>("SELECT id FROM dining_tables WHERE tenant_id=$1 AND qr_token=$2 AND is_active", [t.id, req.params.token]);
+      if (!tb.rows[0]) throw notFound("This table QR code is no longer valid. Please ask the staff for help.");
+      // One live call of each kind per table: pressing again doesn't page staff twice.
+      const r = await ctx.db.query<{ id: string; status: string }>(
+        `INSERT INTO waiter_calls (tenant_id, table_id, kind) VALUES ($1,$2,$3)
+         ON CONFLICT (table_id, kind) WHERE status <> 'resolved' DO NOTHING RETURNING id, status`,
+        [t.id, tb.rows[0].id, kind],
+      );
+      if (r.rows[0]) {
+        await ctx.bus.publish(ctx.db, floorEvent(t.id));
+        reply.code(201);
+        return { kind, status: "open" };
+      }
+      const cur = await ctx.db.query<{ status: string }>("SELECT status FROM waiter_calls WHERE table_id=$1 AND kind=$2 AND status<>'resolved'", [tb.rows[0].id, kind]);
+      return { kind, status: cur.rows[0]?.status ?? "open" };
+    },
+  );
+
+  // ---------- reservations from the restaurant page ----------
+  app.post<{ Params: { slug: string } }>(
+    "/api/public/r/:slug/reservations",
+    { config: { rateLimit: { max: 10, timeWindow: "30 minutes" } } },
+    async (req, reply) => {
+      const t = await tenantBySlug(ctx, req.params.slug);
+      requireModule(t, "reservations");
+      const cfg = t.settings.reservations;
+      if (!cfg.allowOnline) throw forbidden("This restaurant takes bookings by phone");
+      const input = parse(publicReservationInput, req.body);
+      if (input.partySize > cfg.maxPartySize) throw badRequest(`For groups over ${cfg.maxPartySize}, please call the restaurant`);
+      const startsAt = new Date(input.startsAt);
+      const now = Date.now();
+      if (startsAt.getTime() < now + 15 * 60_000) throw badRequest("Please pick a time at least 15 minutes from now");
+      if (startsAt.getTime() > now + cfg.maxDaysAhead * 86_400_000) throw badRequest(`Bookings open ${cfg.maxDaysAhead} days ahead`);
+      const token = randomToken(12);
+      const number = await withTx(ctx.db, async (c) => {
+        const n = await nextCounter(c, t.id, "reservation");
+        await c.query(
+          `INSERT INTO reservations (tenant_id, number, guest_name, phone, party_size, starts_at, duration_min, status, source, notes, public_token)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,'requested','online',$8,$9)`,
+          [t.id, n, input.guestName, input.phone, input.partySize, startsAt, cfg.durationMin, input.notes, token],
+        );
+        return n;
+      });
+      await ctx.bus.publish(ctx.db, floorEvent(t.id));
+      reply.code(201);
+      return { number, token, status: "requested" };
+    },
+  );
+
+  app.get<{ Params: { token: string } }>("/api/public/reservations/:token", async (req) => {
+    const r = await ctx.db.query(
+      `SELECT r.tenant_id, r.number, r.guest_name, r.party_size, r.starts_at, r.status FROM reservations r WHERE r.public_token=$1`,
+      [req.params.token],
+    );
+    const row = r.rows[0] as { tenant_id: string } | undefined;
+    if (!row) throw notFound("Booking not found");
+    const t = await tenantById(ctx, row.tenant_id);
+    const { tenant_id: _omit, ...rest } = row;
+    return { reservation: rest, restaurant: publicTenant(t) };
+  });
+
+  app.post<{ Params: { token: string } }>("/api/public/reservations/:token/cancel", async (req) => {
+    const r = await ctx.db.query<{ tenant_id: string; status: string }>(
+      `UPDATE reservations SET status='cancelled', updated_at=now() WHERE public_token=$1 AND status IN ('requested','booked') RETURNING tenant_id, status`,
+      [req.params.token],
+    );
+    if (!r.rows[0]) throw conflict("This booking can't be cancelled online any more");
+    await ctx.bus.publish(ctx.db, floorEvent(r.rows[0].tenant_id));
+    return { status: "cancelled" };
+  });
+
+  // ---------- waitlist position ----------
+  app.get<{ Params: { token: string } }>("/api/public/waitlist/:token", async (req) => {
+    const r = await ctx.db.query<{ id: string; tenant_id: string; guest_name: string; party_size: number; status: string; quoted_min: number; created_at: Date }>(
+      "SELECT id, tenant_id, guest_name, party_size, status, quoted_min, created_at FROM waitlist WHERE public_token=$1",
+      [req.params.token],
+    );
+    const w = r.rows[0];
+    if (!w) throw notFound("Not on the waitlist");
+    const ahead = await ctx.db.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM waitlist WHERE tenant_id=$1 AND status IN ('waiting','notified') AND created_at < $2",
+      [w.tenant_id, w.created_at],
+    );
+    const t = await tenantById(ctx, w.tenant_id);
+    return {
+      entry: { guestName: w.guest_name, partySize: w.party_size, status: w.status, quotedMin: w.quoted_min, joinedAt: w.created_at, ahead: ahead.rows[0]!.n },
+      restaurant: publicTenant(t),
+    };
+  });
 
   app.get<{ Params: { token: string } }>("/api/public/orders/:token/invoice", async (req) => {
     const o = await getOrderByToken(ctx.db, req.params.token);

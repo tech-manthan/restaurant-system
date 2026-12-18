@@ -8,6 +8,7 @@ export interface PublicRestaurant {
   ordering: TenantSettings["ordering"];
   tax: { pricesIncludeTax: boolean; gstRegistered: boolean };
   modules: ModuleKey[];
+  reservations?: { allowOnline: boolean; maxPartySize: number; maxDaysAhead: number };
 }
 
 export interface GuestOrderView {

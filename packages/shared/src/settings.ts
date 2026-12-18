@@ -33,11 +33,22 @@ export const orderingSchema = z.object({
   acceptingOrders: z.boolean().default(true),
 });
 
+export const reservationSettingsSchema = z.object({
+  /** Guests may request a table from the restaurant's page. Staff confirm each request. */
+  allowOnline: z.boolean().default(false),
+  maxPartySize: z.number().int().min(1).max(100).default(10),
+  /** How long a booking holds a table, in minutes. */
+  durationMin: z.number().int().min(15).max(600).default(90),
+  /** How far ahead guests may book, in days. */
+  maxDaysAhead: z.number().int().min(1).max(365).default(30),
+});
+
 export const settingsSchema = z.object({
   branding: brandingSchema.prefault({}),
   tax: taxSchema.prefault({}),
   invoice: invoiceSchema.prefault({}),
   ordering: orderingSchema.prefault({}),
+  reservations: reservationSettingsSchema.prefault({}),
   currency: z.literal("INR").default("INR"),
   timezone: z.string().default("Asia/Kolkata"),
 });

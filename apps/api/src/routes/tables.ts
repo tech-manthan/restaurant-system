@@ -4,7 +4,7 @@ import { requireStaff } from "../auth";
 import type { AppContext } from "../context";
 import { conflict, notFound } from "../errors";
 import { randomToken } from "../security";
-import { parse } from "../validate";
+import { parse, parsePatch } from "../validate";
 
 const tableInput = z.object({
   label: z.string().min(1).max(40),
@@ -50,7 +50,7 @@ export async function tableRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   app.patch<{ Params: { id: string } }>("/api/tables/:id", { preHandler: managers }, async (req) => {
-    const input = parse(tableInput.partial(), req.body);
+    const input = parsePatch(tableInput, req.body);
     const r = await ctx.db.query<{ qr_token: string }>(
       `UPDATE dining_tables SET label=coalesce($3,label), seats=coalesce($4,seats), sort=coalesce($5,sort), is_active=coalesce($6,is_active)
         WHERE tenant_id=$1 AND id=$2 RETURNING id, label, seats, qr_token, is_active, sort`,

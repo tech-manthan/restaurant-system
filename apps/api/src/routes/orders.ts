@@ -92,9 +92,9 @@ export async function orderRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   app.post<{ Params: { id: string } }>("/api/orders/:id/payments", { preHandler: cashiers }, async (req) => {
-    const { method } = parse(z.object({ method: z.enum(PAYMENT_METHODS).exclude(["online"]) }), req.body);
+    const { method, splitId } = parse(z.object({ method: z.enum(PAYMENT_METHODS).exclude(["online"]), splitId: z.uuid().optional() }), req.body);
     const t = await tenantById(ctx, req.staff!.tenantId);
-    const r = await recordCounterPayment(ctx, t, req.params.id, method, req.staff!.userId);
+    const r = await recordCounterPayment(ctx, t, req.params.id, method, req.staff!.userId, splitId);
     return { order: await getOrder(ctx.db, t.id, r.order.id), invoice: r.invoice };
   });
 

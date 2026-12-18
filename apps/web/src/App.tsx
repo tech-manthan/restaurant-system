@@ -1,3 +1,6 @@
+import { FloorPage } from "./staff/Floor";
+import { ReservationsPage } from "./staff/Reservations";
+import { BookTable, BookingStatus, WaitlistStatus } from "./guest/Booking";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { SessionProvider, useSession } from "./session";
 import { Loading } from "./components/ui";
@@ -34,6 +37,9 @@ export function App() {
       <Route path="/r/:slug/t/:tableToken" element={<GuestMenu />} />
       <Route path="/o/:token" element={<GuestOrder />} />
       <Route path="/o/:token/invoice" element={<GuestInvoice />} />
+      <Route path="/r/:slug/book" element={<BookTable />} />
+      <Route path="/b/:token" element={<BookingStatus />} />
+      <Route path="/w/:token" element={<WaitlistStatus />} />
       <Route
         path="*"
         element={
@@ -51,6 +57,8 @@ export function App() {
                 <Route path="menu" element={<MenuPage />} />
                 <Route path="tables" element={<TablesPage />} />
                 <Route path="inventory" element={<InventoryPage />} />
+                <Route path="floor" element={<FloorPage />} />
+                <Route path="reservations" element={<ReservationsPage />} />
                 <Route path="reports" element={<ReportsPage />} />
                 <Route path="settings" element={<SettingsPage />} />
               </Route>

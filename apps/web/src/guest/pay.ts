@@ -10,6 +10,7 @@ interface Checkout {
   orderNumber: number;
   prefill: { name: string; contact: string };
   themeColor: string;
+  label?: string;
 }
 
 interface RzpResult { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }
@@ -33,8 +34,8 @@ function loadRazorpay(): Promise<void> {
   });
 }
 
-export async function startPayment(token: string) {
-  return api<Checkout>(`/api/public/orders/${token}/pay`, { method: "POST", body: {}, auth: false });
+export async function startPayment(token: string, splitId?: string) {
+  return api<Checkout>(`/api/public/orders/${token}/pay`, { method: "POST", body: splitId ? { splitId } : {}, auth: false });
 }
 
 export async function verify(token: string, r: RzpResult) {
@@ -59,7 +60,7 @@ export async function openRazorpay(token: string, c: Checkout): Promise<"paid" |
       amount: c.amountPaise,
       currency: c.currency,
       name: c.restaurantName,
-      description: `Order #${c.orderNumber}`,
+      description: c.label ?? `Order #${c.orderNumber}`,
       order_id: c.providerOrderId,
       prefill: c.prefill,
       theme: { color: c.themeColor },

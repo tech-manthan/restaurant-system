@@ -100,6 +100,11 @@ export function publicTenant(t: Tenant) {
     branding: t.settings.branding,
     ordering: t.settings.ordering,
     tax: { pricesIncludeTax: t.settings.tax.pricesIncludeTax, gstRegistered: t.settings.tax.gstRegistered },
+    reservations: {
+      allowOnline: t.enabled.includes("reservations") && t.settings.reservations.allowOnline,
+      maxPartySize: t.settings.reservations.maxPartySize,
+      maxDaysAhead: t.settings.reservations.maxDaysAhead,
+    },
     modules: t.enabled,
   };
 }

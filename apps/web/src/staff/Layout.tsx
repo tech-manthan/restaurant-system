@@ -34,6 +34,8 @@ export function Layout() {
         {has("pos") && can("manager", "cashier", "waiter") && link("/app/pos", "POS")}
         {link("/app/orders", "Orders")}
         {has("kds") && <NavLink to="/kitchen">Kitchen screen</NavLink>}
+        {has("tables_waiter") && link("/app/floor", "Floor")}
+        {has("reservations") && can("manager", "cashier", "waiter") && link("/app/reservations", "Reservations")}
         {has("inventory") && can("manager", "cashier", "kitchen") && link("/app/inventory", "Inventory")}
         <div className="sep">Setup</div>
         {can("manager") && link("/app/menu", "Menu")}

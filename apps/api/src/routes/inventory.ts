@@ -19,7 +19,7 @@ import { nextCounter, withTx, type Queryable } from "../db";
 import { badRequest, conflict, notFound } from "../errors";
 import { lowStock, moveStock, STOCK_COLS, type StockItemRow } from "../services/inventory";
 import { requireModule } from "../tenant";
-import { parse } from "../validate";
+import { parse, parsePatch } from "../validate";
 
 const uuid = z.string().uuid();
 
@@ -127,7 +127,7 @@ export async function inventoryRoutes(app: FastifyInstance, ctx: AppContext) {
   app.patch<{ Params: { id: string } }>("/api/inventory/items/:id", { preHandler: managers }, async (req) => {
     const t = await gate(req, "inventory");
     const id = parse(uuid, req.params.id);
-    const input = parse(stockItemInput.omit({ openingQty: true }).partial(), req.body);
+    const input = parsePatch(stockItemInput.omit({ openingQty: true }), req.body);
     try {
       const r = await ctx.db.query<StockItemRow>(
         `UPDATE stock_items SET name=coalesce($3,name), unit=coalesce($4,unit), sku=coalesce($5,sku), category=coalesce($6,category),
@@ -236,7 +236,7 @@ export async function inventoryRoutes(app: FastifyInstance, ctx: AppContext) {
   app.patch<{ Params: { id: string } }>("/api/inventory/suppliers/:id", { preHandler: managers }, async (req) => {
     const t = await gate(req, "supplier_pos");
     const id = parse(uuid, req.params.id);
-    const s = parse(supplierInput.partial(), req.body);
+    const s = parsePatch(supplierInput, req.body);
     try {
       const r = await ctx.db.query(
         `UPDATE suppliers SET name=coalesce($3,name), contact_name=coalesce($4,contact_name), phone=coalesce($5,phone), email=coalesce($6,email),

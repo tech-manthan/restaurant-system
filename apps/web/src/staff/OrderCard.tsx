@@ -6,6 +6,7 @@ import { clock, inr, STATUS_LABEL } from "../lib/format";
 import type { Order } from "../lib/types";
 import { useSession } from "../session";
 import { Modal, PayBadge, StatusBadge, Veg } from "../components/ui";
+import { MoveTable, SplitBill } from "./SplitBill";
 
 const NEXT_LABEL: Partial<Record<OrderStatus, string>> = {
   accepted: "Accept",
@@ -99,9 +100,17 @@ export function OrderDetail({ order, onClose, onChanged }: { order: Order; onClo
         {order.notes && <div className="notice">Note: {order.notes}</div>}
         {error && <div className="error" role="alert">{error}</div>}
 
+        {has("tables_waiter") && order.order_type === "dine_in" && !["completed", "cancelled"].includes(order.status) && can("manager", "cashier", "waiter") && (
+          <MoveTable order={order} onMoved={async () => onChanged(await api<Order>(`/api/orders/${order.id}`))} />
+        )}
+
+        {has("split_bills") && order.payment_status !== "paid" && order.status !== "cancelled" && can("manager", "cashier", "waiter") && (
+          <SplitBill order={order} onPaid={async () => onChanged(await api<Order>(`/api/orders/${order.id}`))} />
+        )}
+
         {order.payment_status !== "paid" && order.status !== "cancelled" && can("manager", "cashier") && (
           <div className="stack" style={{ gap: 6 }}>
-            <span className="label">Take payment of {inr(order.total_paise)}</span>
+            <span className="label">Take payment of the whole bill, {inr(order.total_paise)}</span>
             <div className="row">
               <button className="btn" disabled={busy} onClick={() => pay("cash")}>Cash</button>
               <button className="btn" disabled={busy} onClick={() => pay("upi")}>UPI</button>

@@ -8,6 +8,9 @@ import { AddonPicker } from "../components/AddonPicker";
 import { Field, Loading, Modal, Veg, useAsync } from "../components/ui";
 import { recentOrders, rememberOrder, useBrand, type GuestOrderView, type PublicRestaurant } from "./types";
 import { ParosaMark } from "../components/Logo";
+import { CALL_KINDS, type CallKind } from "@parosa/shared";
+
+const GUEST_CALL: Record<CallKind, string> = { waiter: "Call a waiter", bill: "Ask for the bill", water: "Ask for water" };
 
 interface PublicMenu { restaurant: PublicRestaurant; categories: Category[]; items: MenuItem[]; defaultTaxRateBp: number }
 
@@ -93,6 +96,8 @@ export function GuestMenu() {
           {recent[0] && <Link className="small" to={`/o/${recent[0].token}`}>Your order #{recent[0].number}</Link>}
         </div>
         {!canOrder && <div className="notice" style={{ marginTop: 10 }}>Online ordering is paused right now. You can still browse the menu.</div>}
+        {tableToken && table.data && r.modules.includes("tables_waiter") && <CallWaiter slug={slug} tableToken={tableToken} />}
+        {!tableToken && r.reservations?.allowOnline && <Link className="small" to={`/r/${slug}/book`} style={{ display: "inline-block", marginTop: 8 }}>Book a table</Link>}
       </header>
 
       <div className="g-cat stack" style={{ gap: 8 }}>
@@ -175,6 +180,34 @@ export function GuestMenu() {
           }}
         />
       )}
+    </div>
+  );
+}
+
+export function CallWaiter({ slug, tableToken }: { slug: string; tableToken: string }) {
+  const [sent, setSent] = useState<Partial<Record<CallKind, string>>>({});
+  const [error, setError] = useState<string | null>(null);
+  async function call(kind: CallKind) {
+    setError(null);
+    try {
+      const r = await api<{ status: string }>(`/api/public/r/${slug}/tables/${tableToken}/call`, { body: { kind }, auth: false });
+      setSent((s) => ({ ...s, [kind]: r.status }));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  return (
+    <div className="stack" style={{ gap: 6, marginTop: 10 }}>
+      <div className="row" role="group" aria-label="Ask the staff">
+        {CALL_KINDS.map((k) => (
+          <button key={k} className="btn sm" onClick={() => call(k)} disabled={Boolean(sent[k])}>
+            {sent[k] ? (sent[k] === "acknowledged" ? "Someone is coming" : "Asked") : GUEST_CALL[k]}
+          </button>
+        ))}
+      </div>
+      <div aria-live="polite" className="small">
+        {error ? <span style={{ color: "var(--err)" }}>{error}</span> : Object.keys(sent).length > 0 ? "The staff have been told." : null}
+      </div>
     </div>
   );
 }

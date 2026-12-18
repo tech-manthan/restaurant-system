@@ -5,7 +5,7 @@ import { requireStaff } from "../auth";
 import type { AppContext } from "../context";
 import type { Queryable } from "../db";
 import { badRequest, notFound } from "../errors";
-import { parse } from "../validate";
+import { parse, parsePatch } from "../validate";
 
 export async function loadMenu(db: Queryable, tenantId: string, opts: { publicOnly: boolean }) {
   const cats = await db.query(
@@ -49,7 +49,7 @@ export async function menuRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   app.patch<{ Params: { id: string } }>("/api/menu/categories/:id", { preHandler: managers }, async (req) => {
-    const input = parse(categoryInput.partial(), req.body);
+    const input = parsePatch(categoryInput, req.body);
     const r = await ctx.db.query(
       `UPDATE menu_categories SET name=coalesce($3,name), sort=coalesce($4,sort), is_active=coalesce($5,is_active)
         WHERE tenant_id=$1 AND id=$2 RETURNING id, name, sort, is_active`,
@@ -79,7 +79,7 @@ export async function menuRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   app.patch<{ Params: { id: string } }>("/api/menu/items/:id", { preHandler: managers }, async (req) => {
-    const input = parse(menuItemInput.partial(), req.body);
+    const input = parsePatch(menuItemInput, req.body);
     if (input.categoryId !== undefined) await assertCategory(ctx.db, req.staff!.tenantId, input.categoryId);
     const sets: string[] = [];
     const vals: unknown[] = [req.staff!.tenantId, req.params.id];

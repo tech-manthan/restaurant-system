@@ -29,8 +29,10 @@ export async function reportRoutes(app: FastifyInstance, ctx: AppContext) {
       args,
     );
     const byMethod = await ctx.db.query(
-      `SELECT coalesce(o.payment_method,'unpaid') AS method, count(*)::int AS orders, sum(o.total_paise)::int AS amount_paise
-         FROM orders o WHERE ${range} AND o.payment_status='paid' GROUP BY 1 ORDER BY 3 DESC`,
+      // From captured payments, so a bill split across cash and UPI counts in both.
+      `SELECT p.method, count(DISTINCT p.order_id)::int AS orders, sum(p.amount_paise)::int AS amount_paise
+         FROM payments p JOIN orders o ON o.id=p.order_id
+        WHERE ${range} AND o.payment_status='paid' AND p.status='captured' GROUP BY 1 ORDER BY 3 DESC`,
       args,
     );
     const topItems = await ctx.db.query(

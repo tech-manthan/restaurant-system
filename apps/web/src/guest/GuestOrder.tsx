@@ -6,6 +6,8 @@ import { Loading, Modal, Veg, useAsync } from "../components/ui";
 import { cancel, mockComplete, openRazorpay, startPayment, type Checkout } from "./pay";
 import { useBrand, type GuestOrderView, type PublicRestaurant } from "./types";
 
+interface GuestSplit { id: string; label: string; amountPaise: number; status: "open" | "pending" | "paid"; items: { name: string; qty: number }[] }
+
 const STEPS = ["placed", "preparing", "ready", "served"];
 const HEADLINE: Record<string, string> = {
   placed: "Order received",
@@ -20,7 +22,7 @@ const HEADLINE: Record<string, string> = {
 export function GuestOrder() {
   const { token = "" } = useParams();
   const [params, setParams] = useSearchParams();
-  const res = useAsync(() => api<{ order: GuestOrderView; restaurant: PublicRestaurant }>(`/api/public/orders/${token}`, { auth: false }), [token]);
+  const res = useAsync(() => api<{ order: GuestOrderView; restaurant: PublicRestaurant; splits?: GuestSplit[] }>(`/api/public/orders/${token}`, { auth: false }), [token]);
   const [paying, setPaying] = useState(false);
   const [mock, setMock] = useState<Checkout | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,11 +35,12 @@ export function GuestOrder() {
   const online = Boolean(r?.modules.includes("online_payments"));
   const canPay = online && o && o.paymentStatus !== "paid" && o.status !== "cancelled";
 
-  async function pay() {
+  const splits = res.data?.splits ?? [];
+  async function pay(splitId?: string) {
     setPaying(true);
     setError(null);
     try {
-      const c = await startPayment(token);
+      const c = await startPayment(token, splitId);
       if (c.provider === "mock") {
         setMock(c);
         return;
@@ -105,7 +108,23 @@ export function GuestOrder() {
         ) : o.status === "cancelled" ? null : (
           <div className="stack">
             {error && <div className="error" role="alert">{error}</div>}
-            {canPay && <button className="btn primary lg" disabled={paying} onClick={pay}>{paying ? "Opening payment…" : `Pay ${inr(o.totalPaise)} by UPI or card`}</button>}
+            {canPay && splits.length > 0 && (
+              <div className="card pad stack" style={{ gap: 8 }}>
+                <b>The bill is split {splits.length} ways</b>
+                {splits.map((sp) => (
+                  <div key={sp.id} className="row between">
+                    <div>
+                      <div>{sp.label} · <span className="num">{inr(sp.amountPaise)}</span></div>
+                      {sp.items.length > 0 && <div className="small muted">{sp.items.map((i) => `${i.qty} × ${i.name}`).join(", ")}</div>}
+                    </div>
+                    {sp.status === "paid" ? <span className="badge paid">Paid</span> : sp.status === "pending" ? <span className="badge">Paying…</span> : (
+                      <button className="btn primary sm" disabled={paying} onClick={() => pay(sp.id)}>Pay my part</button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            {canPay && splits.length === 0 && <button className="btn primary lg" disabled={paying} onClick={() => pay()}>{paying ? "Opening payment…" : `Pay ${inr(o.totalPaise)} by UPI or card`}</button>}
             {!waitingForPay && r.ordering.allowPayLater && <div className="small muted" style={{ textAlign: "center" }}>{canPay ? "Or pay at the counter." : "Please pay at the counter."}</div>}
           </div>
         )}

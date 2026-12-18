@@ -35,6 +35,7 @@ export interface OrderItem {
 export interface Order {
   id: string;
   number: number;
+  table_id?: string | null;
   table_label: string | null;
   source: "qr" | "pos";
   order_type: "dine_in" | "takeaway";

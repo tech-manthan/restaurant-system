@@ -16,7 +16,7 @@ interface TenantAdmin {
   payments: { mode: "mock" | "razorpay"; razorpayKeyId: string | null; webhookConfigured: boolean; usingPlatformKeys: boolean; webhookUrl: string };
 }
 
-type Tab = "general" | "tax" | "ordering" | "modules" | "payments" | "staff";
+type Tab = "general" | "tax" | "ordering" | "reservations" | "modules" | "payments" | "staff";
 
 export function SettingsPage() {
   const { can, has, refresh } = useSession();
@@ -32,6 +32,7 @@ export function SettingsPage() {
     ["general", "Restaurant & branding", true],
     ["tax", "GST & invoices", true],
     ["ordering", "Ordering", true],
+    ["reservations", "Bookings", has("reservations")],
     ["modules", "Modules", true],
     ["payments", "Payments", can()],
     ["staff", "Staff", has("staff")],
@@ -47,6 +48,7 @@ export function SettingsPage() {
       {tab === "general" && <GeneralTab t={t} onSaved={reload} />}
       {tab === "tax" && <TaxTab t={t} onSaved={reload} />}
       {tab === "ordering" && <OrderingTab t={t} onSaved={reload} />}
+      {tab === "reservations" && <ReservationsTab t={t} onSaved={reload} />}
       {tab === "modules" && <ModulesTab t={t} onSaved={reload} />}
       {tab === "payments" && <PaymentsTab t={t} onSaved={reload} />}
       {tab === "staff" && <StaffTab />}
@@ -127,6 +129,25 @@ function TaxTab({ t, onSaved }: { t: TenantAdmin; onSaved: () => Promise<void> }
         <Field label="Invoice number prefix" hint="Numbers look like INV/2026-27/0001"><input className="input" value={inv.prefix} onChange={(e) => setInv({ ...inv, prefix: e.target.value.toUpperCase() })} maxLength={6} /></Field>
       </div>
       <Field label="Invoice footer"><input className="input" value={inv.footer ?? ""} onChange={(e) => setInv({ ...inv, footer: e.target.value })} placeholder="Thank you, visit again!" /></Field>
+      <div><button className="btn primary" disabled={busy}>Save</button></div>
+    </form>
+  );
+}
+
+function ReservationsTab({ t, onSaved }: { t: TenantAdmin; onSaved: () => Promise<void> }) {
+  const [r, setR] = useState(t.settings.reservations);
+  const { save, busy, banner } = useSaver(onSaved);
+  const num = (v: string, min: number) => Math.max(min, Math.round(Number(v) || min));
+  return (
+    <form className="card pad stack" style={{ maxWidth: 640 }} onSubmit={(e: FormEvent) => { e.preventDefault(); void save(() => patchSettings({ reservations: r })); }}>
+      {banner}
+      <label className="check"><input type="checkbox" checked={r.allowOnline} onChange={(e) => setR({ ...r, allowOnline: e.target.checked })} /> Let guests request a table online</label>
+      {r.allowOnline && <div className="small muted">Guests book at <a href={`/r/${t.slug}/book`} target="_blank" rel="noreferrer">{location.origin}/r/{t.slug}/book</a>. Each request waits for you to confirm it.</div>}
+      <div className="grid g2">
+        <Field label="Largest group online"><input className="input" type="number" min={1} max={100} value={r.maxPartySize} onChange={(e) => setR({ ...r, maxPartySize: num(e.target.value, 1) })} /></Field>
+        <Field label="Usual table time (minutes)"><input className="input" type="number" min={15} max={600} step={15} value={r.durationMin} onChange={(e) => setR({ ...r, durationMin: num(e.target.value, 15) })} /></Field>
+        <Field label="How many days ahead"><input className="input" type="number" min={1} max={365} value={r.maxDaysAhead} onChange={(e) => setR({ ...r, maxDaysAhead: num(e.target.value, 1) })} /></Field>
+      </div>
       <div><button className="btn primary" disabled={busy}>Save</button></div>
     </form>
   );
