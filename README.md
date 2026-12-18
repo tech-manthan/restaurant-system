@@ -88,6 +88,15 @@ Put the printed key in the customer's `.env` as `LICENSE_KEY`, with the vendor's
 
 Amounts are always computed on the server from the menu; the browser's prices are never trusted.
 
+## Offline billing
+
+Turn on **Offline billing** and the POS keeps a copy of the menu, tables and tax rules on the device, and a service worker keeps the app itself loadable with no internet.
+
+- When the connection drops, **Send to kitchen** offers to save the bill on the device, with how it was paid and whether the food is already served. A bar at the top shows how many bills are waiting.
+- Bills sync by themselves when the connection is back (and every 30 seconds), through `POST /api/offline/sync`. Each bill carries its own key, so a bill sent twice is saved once.
+- The server prices every bill again from the menu and keeps the time it was made, so reports land on the right day. A total that differs from what the till charged is flagged on the order.
+- Only cashiers and managers can record a payment; bills older than 14 days or dated in the future are refused and stay on the device with the reason.
+
 ## Swiggy and Zomato orders
 
 Turn on the **Swiggy/Zomato sync** module, then open **Delivery** and connect each platform with its store id. Parosa shows a webhook address and a secret once; the platform posts orders there.

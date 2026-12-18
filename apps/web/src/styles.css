@@ -245,3 +245,5 @@ table.data tr.click:hover td { background: var(--brand-tint); }
 .platform-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
 .row.wrap { flex-wrap: wrap; }
 .danger-text { color: #b91c1c; }
+.offline-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 14px; background: var(--info-soft); color: #1e3a8a; font-size: 14px; }
+.offline-bar.down { background: var(--warn-soft); color: var(--warn); }

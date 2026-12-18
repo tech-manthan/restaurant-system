@@ -87,7 +87,7 @@ export async function placeOrder(
   c: PoolClient,
   t: Tenant,
   input: PlaceOrderInput,
-  opts: { source: "qr" | "pos"; userId?: string; requirePrepay?: boolean },
+  opts: { source: "qr" | "pos"; userId?: string; requirePrepay?: boolean; allowUnavailable?: boolean },
 ): Promise<OrderWithItems> {
   // table
   let table: { id: string; label: string } | null = null;
@@ -114,7 +114,7 @@ export async function placeOrder(
   const lines = input.items.map((li) => {
     const m = byId.get(li.menuItemId);
     if (!m) throw badRequest("An item in your order is no longer on the menu");
-    if (!m.is_available || m.category_active === false) throw conflict(`${m.name} is not available right now`);
+    if (!opts.allowUnavailable && (!m.is_available || m.category_active === false)) throw conflict(`${m.name} is not available right now`);
     const addons = li.addonIds.map((aid) => {
       const a = m.addons.find((x) => x.id === aid);
       if (!a) throw badRequest(`Unknown add-on for ${m.name}`);

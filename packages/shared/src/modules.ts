@@ -59,7 +59,7 @@ export const MODULES: Record<ModuleKey, ModuleDef> = {
   tables_waiter: { key: "tables_waiter", name: "Table layout & call waiter", description: "Floor plan, table status and call-waiter button.", status: "available", defaultOn: false },
   split_bills: { key: "split_bills", name: "Split bills", description: "Split a bill by item or equally.", status: "available", defaultOn: false, requires: ["pos"] },
   delivery_sync: { key: "delivery_sync", name: "Swiggy/Zomato sync", description: "Pull delivery-platform orders into the kitchen.", status: "available", defaultOn: false },
-  offline_billing: { key: "offline_billing", name: "Offline billing", description: "Bill without internet and sync later.", status: "planned", defaultOn: false, requires: ["pos"] },
+  offline_billing: { key: "offline_billing", name: "Offline billing", description: "Bill without internet and sync later.", status: "available", defaultOn: false, requires: ["pos"] },
   loyalty: { key: "loyalty", name: "Loyalty", description: "Points and rewards for repeat guests.", status: "available", defaultOn: false },
   coupons: { key: "coupons", name: "Coupons", description: "Discount codes and offers.", status: "available", defaultOn: false },
   feedback: { key: "feedback", name: "Feedback", description: "Guest ratings after a meal.", status: "available", defaultOn: false },

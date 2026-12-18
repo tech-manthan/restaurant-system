@@ -43,6 +43,8 @@ export interface Order {
   delivery_platform?: "swiggy" | "zomato" | null;
   external_order_id?: string | null;
   delivery_status?: string | null;
+  offline_key?: string | null;
+  offline_meta?: { localNumber: number; clientTotalPaise: number; mismatch: boolean } | null;
   delivery_meta?: { unmapped?: string[]; packagingPaise?: number; gstPaidByPlatform?: boolean; cancelReason?: string | null; prepMinutes?: number };
   status: OrderStatus;
   payment_status: "unpaid" | "pending" | "paid" | "refunded";

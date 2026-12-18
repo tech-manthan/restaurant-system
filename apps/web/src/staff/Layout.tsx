@@ -3,6 +3,7 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useSession } from "../session";
 import { ROLE_LABEL } from "../lib/format";
 import { ParosaMark } from "../components/Logo";
+import { OfflineBar } from "../components/OfflineBar";
 
 export function Layout() {
   const { me, has, can, signOut } = useSession();
@@ -58,6 +59,7 @@ export function Layout() {
         </div>
       </nav>
       <main className="main">
+        <OfflineBar />
         <Outlet />
       </main>
     </div>

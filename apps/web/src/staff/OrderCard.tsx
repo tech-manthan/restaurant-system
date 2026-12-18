@@ -66,6 +66,12 @@ export function OrderDetail({ order, onClose, onChanged }: { order: Order; onClo
             {orderWhere(order)} · {order.source === "qr" ? "QR order" : order.source === "delivery" ? "Delivery" : "POS"} · {clock(order.created_at)}
           </span>
         </div>
+        {order.offline_meta && (
+          <div className={`notice small ${order.offline_meta.mismatch ? "warn" : ""}`}>
+            Billed offline as bill {order.offline_meta.localNumber}
+            {order.offline_meta.mismatch && `. The till charged ${inr(order.offline_meta.clientTotalPaise)}, but today's menu makes it ${inr(order.total_paise)}. Check the difference with the cashier.`}
+          </div>
+        )}
         {order.source === "delivery" && (order.delivery_meta?.unmapped?.length ?? 0) > 0 && (
           <div className="notice warn small">Not matched to your menu: {order.delivery_meta!.unmapped!.join(", ")}. Map them in Delivery.</div>
         )}

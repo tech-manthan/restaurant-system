@@ -1,6 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import type { ModuleKey, Role } from "@parosa/shared";
 import { api, getToken, setToken } from "./lib/api";
+import { isNetworkError } from "./lib/offline";
+
+// kept only for restaurants with offline billing, so the POS opens with no internet
+const ME_KEY = "parosa.me";
 import type { Me } from "./lib/types";
 
 interface Session {
@@ -26,9 +30,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return;
     }
     try {
-      setMe(await api<Me>("/api/auth/me"));
-    } catch {
-      setMe(null);
+      const m = await api<Me>("/api/auth/me");
+      if (m.tenant.modules.includes("offline_billing")) localStorage.setItem(ME_KEY, JSON.stringify(m));
+      else localStorage.removeItem(ME_KEY);
+      setMe(m);
+    } catch (e) {
+      const cached = isNetworkError(e) ? localStorage.getItem(ME_KEY) : null;
+      setMe(cached ? (JSON.parse(cached) as Me) : null);
     } finally {
       setLoading(false);
     }
@@ -53,6 +61,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     signOut: () => {
       setToken(null);
+      localStorage.removeItem(ME_KEY);
       setMe(null);
     },
     has: (m) => Boolean(me?.tenant.modules.includes(m)),

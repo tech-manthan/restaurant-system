@@ -1,17 +1,37 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "../lib/api";
 import { addLine, estimate, itemCount, setQty, toOrderItems, unitPrice, type CartLine } from "../lib/cart";
 import { inr } from "../lib/format";
 import type { Category, DiningTable, MenuItem, Order } from "../lib/types";
 import { useSession } from "../session";
+import { isNetworkError, isOffline, loadBundle, queueBill, refreshBundle, type QueuedBill } from "../lib/offline";
 import { AddonPicker } from "../components/AddonPicker";
-import { Empty, Loading, Veg, useAsync } from "../components/ui";
+import { Empty, Loading, Modal, Veg, useAsync } from "../components/ui";
 import { OrderDetail } from "./OrderCard";
 
 export function PosPage() {
-  const { me } = useSession();
-  const menu = useAsync(() => api<{ categories: Category[]; items: MenuItem[] }>("/api/menu"), []);
-  const tables = useAsync(() => api<{ tables: DiningTable[] }>("/api/tables"), []);
+  const { me, has, can } = useSession();
+  const tenantId = me!.tenant.id;
+  const offlineOn = has("offline_billing");
+  const [fromCache, setFromCache] = useState(false);
+  // with offline billing on, fall back to the menu kept on this device when there's no internet
+  const cached = <T,>(fn: () => Promise<T>, pick: (b: NonNullable<ReturnType<typeof loadBundle>>) => T) => async () => {
+    try {
+      return await fn();
+    } catch (e) {
+      const b = offlineOn && isNetworkError(e) ? loadBundle(tenantId) : null;
+      if (!b) throw e;
+      setFromCache(true);
+      return pick(b);
+    }
+  };
+  const menu = useAsync(cached(() => api<{ categories: Category[]; items: MenuItem[] }>("/api/menu"), (b) => ({ categories: b.categories, items: b.items })), []);
+  const tables = useAsync(cached(() => api<{ tables: DiningTable[] }>("/api/tables"), (b) => ({ tables: b.tables as DiningTable[] })), []);
+  const [offlineAsk, setOfflineAsk] = useState(false);
+  const [savedOffline, setSavedOffline] = useState<QueuedBill | null>(null);
+  useEffect(() => {
+    if (offlineOn) void refreshBundle(tenantId);
+  }, [offlineOn, tenantId]);
   const [cat, setCat] = useState("all");
   const [search, setSearch] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -25,6 +45,18 @@ export function PosPage() {
   const [busy, setBusy] = useState(false);
 
   const tax = me!.tenant.settings.tax;
+  const draft = () => ({
+    items: toOrderItems(cart),
+    orderType,
+    tableId: orderType === "dine_in" && tableId ? tableId : undefined,
+    customerName: customerName.trim() || undefined,
+    notes: notes.trim() || undefined,
+  });
+  const clear = () => {
+    setCart([]);
+    setNotes("");
+    setCustomerName("");
+  };
   const bill = useMemo(() => estimate(cart, tax), [cart, tax]);
 
   if (!menu.data) return <Loading error={menu.error} />;
@@ -37,32 +69,32 @@ export function PosPage() {
   }
 
   async function place() {
+    if (offlineOn && isOffline()) return setOfflineAsk(true);
     setBusy(true);
     setError(null);
     try {
-      const o = await api<Order>("/api/orders", {
-        body: {
-          items: toOrderItems(cart),
-          orderType,
-          tableId: orderType === "dine_in" && tableId ? tableId : undefined,
-          customerName: customerName.trim() || undefined,
-          notes: notes.trim() || undefined,
-        },
-      });
-      setCart([]);
-      setNotes("");
-      setCustomerName("");
+      const o = await api<Order>("/api/orders", { body: draft() });
+      clear();
       setPlaced(o);
     } catch (e) {
-      setError((e as Error).message);
+      if (offlineOn && isNetworkError(e)) setOfflineAsk(true);
+      else setError(isNetworkError(e) ? "No internet connection. The order wasn't sent." : (e as Error).message);
     } finally {
       setBusy(false);
     }
   }
 
+  function saveOffline(paidBy: "cash" | "card" | "upi" | null, served: boolean) {
+    const q = queueBill(tenantId, { ...draft(), paidBy, served, clientTotalPaise: bill.total });
+    clear();
+    setOfflineAsk(false);
+    setSavedOffline(q);
+  }
+
   return (
     <div className="pos">
       <div className="stack">
+        {fromCache && <div className="notice warn small">No internet. You're billing from the menu saved on this device; bills sync when you're back online.</div>}
         <div className="row">
           <h1 className="grow">POS</h1>
           <input className="input" style={{ maxWidth: 260 }} placeholder="Search dishes" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search dishes" />
@@ -142,7 +174,42 @@ export function PosPage() {
           }}
         />
       )}
+      {offlineAsk && <OfflineSave total={bill.total} canTakePayment={can("manager", "cashier")} onSave={saveOffline} onClose={() => setOfflineAsk(false)} />}
+      {savedOffline && (
+        <Modal title={`Offline bill ${savedOffline.localNumber}`} onClose={() => setSavedOffline(null)}>
+          <div className="stack">
+            <p>Saved on this device for {inr(savedOffline.clientTotalPaise)}{savedOffline.paidBy ? `, paid by ${savedOffline.paidBy.toUpperCase()}` : ", not paid yet"}.</p>
+            <p className="small muted">It goes to the kitchen screen and your reports as soon as the internet is back. Tell the kitchen about it now if they need to start cooking.</p>
+            <button className="btn primary" onClick={() => setSavedOffline(null)}>Done</button>
+          </div>
+        </Modal>
+      )}
       {placed && <OrderDetail order={placed} onClose={() => setPlaced(null)} onChanged={setPlaced} />}
     </div>
+  );
+}
+
+function OfflineSave({ total, canTakePayment, onSave, onClose }: {
+  total: number;
+  canTakePayment: boolean;
+  onSave: (paidBy: "cash" | "card" | "upi" | null, served: boolean) => void;
+  onClose: () => void;
+}) {
+  const [served, setServed] = useState(false);
+  return (
+    <Modal title="No internet" onClose={onClose}>
+      <div className="stack">
+        <p>Save this {inr(total)} bill on this device? It syncs when the connection is back.</p>
+        <label className="check"><input type="checkbox" checked={served} onChange={(e) => setServed(e.target.checked)} /> The food is already served</label>
+        {canTakePayment && (
+          <div className="row wrap">
+            <button className="btn primary" onClick={() => onSave("cash", served)}>Paid by cash</button>
+            <button className="btn" onClick={() => onSave("upi", served)}>Paid by UPI</button>
+            <button className="btn" onClick={() => onSave("card", served)}>Paid by card</button>
+          </div>
+        )}
+        <button className="btn" onClick={() => onSave(null, served)}>Save, not paid yet</button>
+      </div>
+    </Modal>
   );
 }

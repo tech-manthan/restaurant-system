@@ -21,7 +21,7 @@ describe("modules", () => {
   });
 
   it("never enables a planned module even if switched on", () => {
-    expect(isModuleEnabled("offline_billing", { offline_billing: true })).toBe(false);
+    expect(isModuleEnabled("multi_outlet", { multi_outlet: true })).toBe(false);
   });
 });
 
