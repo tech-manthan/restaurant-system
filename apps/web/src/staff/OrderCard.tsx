@@ -1,0 +1,129 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { nextStatuses, type OrderStatus } from "@rs/shared";
+import { api } from "../lib/api";
+import { clock, inr, STATUS_LABEL } from "../lib/format";
+import type { Order } from "../lib/types";
+import { useSession } from "../session";
+import { Modal, PayBadge, StatusBadge, Veg } from "../components/ui";
+
+const NEXT_LABEL: Partial<Record<OrderStatus, string>> = {
+  accepted: "Accept",
+  preparing: "Start preparing",
+  ready: "Mark ready",
+  served: "Mark served",
+  completed: "Complete",
+  cancelled: "Cancel order",
+};
+
+export function OrderDetail({ order, onClose, onChanged }: { order: Order; onClose: () => void; onChanged: (o: Order) => void }) {
+  const { has, can } = useSession();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run<T>(fn: () => Promise<T>) {
+    setBusy(true);
+    setError(null);
+    try {
+      return await fn();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const move = (status: OrderStatus) =>
+    run(async () => {
+      if (status === "cancelled" && !confirm(`Cancel order #${order.number}?`)) return;
+      onChanged(await api<Order>(`/api/orders/${order.id}/status`, { body: { status } }));
+    });
+
+  const pay = (method: "cash" | "card" | "upi") =>
+    run(async () => {
+      const r = await api<{ order: Order }>(`/api/orders/${order.id}/payments`, { body: { method } });
+      onChanged(r.order);
+    });
+
+  const invoice = () =>
+    run(async () => {
+      const inv = await api<{ id: string }>(`/api/orders/${order.id}/invoice`, { method: "POST", body: {} });
+      window.open(`/app/invoices/${inv.id}`, "_blank");
+    });
+
+  const steps = nextStatuses(order.status).filter((s) => s !== "completed" || order.payment_status === "paid");
+
+  return (
+    <Modal title={`Order #${order.number}`} onClose={onClose}>
+      <div className="stack">
+        <div className="row">
+          <StatusBadge status={order.status} />
+          <PayBadge status={order.payment_status} />
+          <span className="muted small">
+            {order.table_label ? `Table ${order.table_label}` : order.order_type === "takeaway" ? "Takeaway" : "Counter"} · {order.source === "qr" ? "QR order" : "POS"} · {clock(order.created_at)}
+          </span>
+        </div>
+        {(order.customer_name || order.customer_phone) && (
+          <div className="small">
+            {order.customer_name} {order.customer_phone && <span className="muted">{order.customer_phone}</span>}
+          </div>
+        )}
+        <table className="data">
+          <tbody>
+            {order.items.map((i) => (
+              <tr key={i.id}>
+                <td>
+                  <Veg veg={i.is_veg} /> {i.qty} × {i.name}
+                  {i.addons.length > 0 && <div className="small muted">+ {i.addons.map((a) => a.name).join(", ")}</div>}
+                  {i.notes && <div className="small muted">“{i.notes}”</div>}
+                </td>
+                <td className="right num">{inr(i.total_paise)}</td>
+              </tr>
+            ))}
+            <tr>
+              <td className="muted">Tax</td>
+              <td className="right num">{inr(order.tax_paise)}</td>
+            </tr>
+            {order.round_off_paise !== 0 && (
+              <tr>
+                <td className="muted">Round off</td>
+                <td className="right num">{inr(order.round_off_paise)}</td>
+              </tr>
+            )}
+            <tr>
+              <td><b>Total</b></td>
+              <td className="right num"><b>{inr(order.total_paise)}</b></td>
+            </tr>
+          </tbody>
+        </table>
+        {order.notes && <div className="notice">Note: {order.notes}</div>}
+        {error && <div className="error" role="alert">{error}</div>}
+
+        {order.payment_status !== "paid" && order.status !== "cancelled" && can("manager", "cashier") && (
+          <div className="stack" style={{ gap: 6 }}>
+            <span className="label">Take payment of {inr(order.total_paise)}</span>
+            <div className="row">
+              <button className="btn" disabled={busy} onClick={() => pay("cash")}>Cash</button>
+              <button className="btn" disabled={busy} onClick={() => pay("upi")}>UPI</button>
+              <button className="btn" disabled={busy} onClick={() => pay("card")}>Card</button>
+            </div>
+          </div>
+        )}
+
+        <div className="row">
+          {steps.map((s) => (
+            <button key={s} className={`btn ${s === "cancelled" ? "danger" : "primary"}`} disabled={busy} onClick={() => move(s)}>
+              {NEXT_LABEL[s] ?? STATUS_LABEL[s]}
+            </button>
+          ))}
+          {has("invoices") && order.payment_status === "paid" && can("manager", "cashier") &&
+            (order.invoice_id ? (
+              <Link className="btn" to={`/app/invoices/${order.invoice_id}`} target="_blank">View invoice</Link>
+            ) : (
+              <button className="btn" disabled={busy} onClick={invoice}>Make invoice</button>
+            ))}
+        </div>
+      </div>
+    </Modal>
+  );
+}

@@ -1,0 +1,51 @@
+import { useState } from "react";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useSession } from "../session";
+import { ROLE_LABEL } from "../lib/format";
+
+export function Layout() {
+  const { me, has, can, signOut } = useSession();
+  const nav = useNavigate();
+  const [open, setOpen] = useState(false);
+  if (!me) return null;
+  const name = me.tenant.branding.displayName || me.tenant.name;
+  const link = (to: string, label: string, end = false) => (
+    <NavLink to={to} end={end} onClick={() => setOpen(false)} className={({ isActive }) => (isActive ? "active" : "")}>
+      {label}
+    </NavLink>
+  );
+  return (
+    <div className="shell">
+      <div className="mobile-top">
+        <button className="btn sm" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Menu">☰</button>
+        <b>{name}</b>
+      </div>
+      <nav className={`side ${open ? "open" : ""}`} aria-label="Main">
+        <div className="brand">
+          <span className="logo">{name.slice(0, 1).toUpperCase()}</span>
+          <span>{name}</span>
+        </div>
+        {link("/app", "Dashboard", true)}
+        {has("pos") && can("manager", "cashier", "waiter") && link("/app/pos", "POS")}
+        {link("/app/orders", "Orders")}
+        {has("kds") && <NavLink to="/kitchen">Kitchen screen</NavLink>}
+        <div className="sep">Setup</div>
+        {can("manager") && link("/app/menu", "Menu")}
+        {can("manager") && link("/app/tables", "Tables & QR codes")}
+        {has("reports") && can("manager") && link("/app/reports", "Reports")}
+        {can("manager") && link("/app/settings", "Settings")}
+        <a href={`/r/${me.tenant.slug}`} target="_blank" rel="noreferrer">Guest menu ↗</a>
+        <div className="foot">
+          <div style={{ color: "#fff" }}>{me.user.name}</div>
+          <div>{ROLE_LABEL[me.user.role]}</div>
+          <button className="btn sm" style={{ marginTop: 8, background: "var(--dark-2)", color: "#fff", borderColor: "var(--dark-3)" }} onClick={() => { signOut(); nav("/login"); }}>
+            Sign out
+          </button>
+        </div>
+      </nav>
+      <main className="main">
+        <Outlet />
+      </main>
+    </div>
+  );
+}

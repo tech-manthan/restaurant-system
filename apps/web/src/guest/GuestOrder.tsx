@@ -1,0 +1,130 @@
+import { useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { api, subscribe } from "../lib/api";
+import { clock, inr } from "../lib/format";
+import { Loading, Modal, Veg, useAsync } from "../components/ui";
+import { cancel, mockComplete, openRazorpay, startPayment, type Checkout } from "./pay";
+import { useBrand, type GuestOrderView, type PublicRestaurant } from "./types";
+
+const STEPS = ["placed", "preparing", "ready", "served"];
+const HEADLINE: Record<string, string> = {
+  placed: "Order received",
+  accepted: "The kitchen has your order",
+  preparing: "Your food is being prepared",
+  ready: "Your order is ready",
+  served: "Enjoy your meal",
+  completed: "All done. Thank you!",
+  cancelled: "This order was cancelled",
+};
+
+export function GuestOrder() {
+  const { token = "" } = useParams();
+  const [params, setParams] = useSearchParams();
+  const res = useAsync(() => api<{ order: GuestOrderView; restaurant: PublicRestaurant }>(`/api/public/orders/${token}`, { auth: false }), [token]);
+  const [paying, setPaying] = useState(false);
+  const [mock, setMock] = useState<Checkout | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => subscribe(`/api/public/orders/${token}/stream`, () => void res.reload()), [token]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const o = res.data?.order;
+  const r = res.data?.restaurant;
+  useBrand(r?.branding.primaryColor);
+  const online = Boolean(r?.modules.includes("online_payments"));
+  const canPay = online && o && o.paymentStatus !== "paid" && o.status !== "cancelled";
+
+  async function pay() {
+    setPaying(true);
+    setError(null);
+    try {
+      const c = await startPayment(token);
+      if (c.provider === "mock") {
+        setMock(c);
+        return;
+      }
+      await openRazorpay(token, c);
+      await res.reload();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setPaying(false);
+    }
+  }
+
+  // came here straight from a prepay checkout
+  useEffect(() => {
+    if (params.get("pay") === "1" && canPay && !paying) {
+      setParams({}, { replace: true });
+      void pay();
+    }
+  }, [canPay]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!o || !r) return <div className="guest"><Loading error={res.error} /></div>;
+  const name = r.branding.displayName || r.name;
+  const stepIdx = Math.max(0, STEPS.indexOf(o.status === "accepted" ? "placed" : o.status === "completed" ? "served" : o.status));
+  const waitingForPay = o.paymentStatus !== "paid" && r.ordering.requirePrepay && online && o.status === "placed";
+
+  return (
+    <div className="guest">
+      <header className="g-hero">
+        <div className="small muted">{name}</div>
+        <div className="name">Order #{o.number}</div>
+        <div className="small muted">{o.table ? `Table ${o.table}` : "Takeaway"} · placed {clock(o.createdAt)}</div>
+      </header>
+      <div className="pad stack">
+        <div aria-live="polite">
+          <h1>{waitingForPay ? "Waiting for payment" : HEADLINE[o.status] ?? o.status}</h1>
+          {o.status !== "cancelled" && (
+            <div className="steps" aria-hidden="true">
+              {STEPS.map((s, i) => <div key={s} className={i <= stepIdx ? "on" : ""} />)}
+            </div>
+          )}
+          {waitingForPay && <p className="muted" style={{ margin: 0 }}>The kitchen starts on your order once it's paid.</p>}
+          {o.status === "ready" && o.orderType === "takeaway" && <p style={{ margin: 0 }}>Please collect it at the counter.</p>}
+        </div>
+
+        <div className="card pad stack" style={{ gap: 8 }}>
+          {o.items.map((i, idx) => (
+            <div key={idx} className="row between" style={{ flexWrap: "nowrap", alignItems: "flex-start" }}>
+              <div className="grow">
+                <div className="row" style={{ gap: 6 }}><Veg veg={i.isVeg} />{i.qty} × {i.name}</div>
+                {i.addons.length > 0 && <div className="small muted">+ {i.addons.join(", ")}</div>}
+              </div>
+              <span className="num">{inr(i.totalPaise)}</span>
+            </div>
+          ))}
+          <div className="stack small" style={{ gap: 2, borderTop: "1px solid var(--border)", paddingTop: 8 }}>
+            {o.taxPaise > 0 && <div className="row between"><span className="muted">GST</span><span className="num">{inr(o.taxPaise)}</span></div>}
+            {o.roundOffPaise !== 0 && <div className="row between"><span className="muted">Round off</span><span className="num">{inr(o.roundOffPaise)}</span></div>}
+            <div className="row between" style={{ fontSize: 17 }}><b>Total</b><b className="num">{inr(o.totalPaise)}</b></div>
+          </div>
+        </div>
+
+        {o.paymentStatus === "paid" ? (
+          <div className="success">Paid{o.paymentMethod ? ` by ${o.paymentMethod === "online" ? "UPI / card" : o.paymentMethod.toUpperCase()}` : ""}. Thank you!</div>
+        ) : o.status === "cancelled" ? null : (
+          <div className="stack">
+            {error && <div className="error" role="alert">{error}</div>}
+            {canPay && <button className="btn primary lg" disabled={paying} onClick={pay}>{paying ? "Opening payment…" : `Pay ${inr(o.totalPaise)} by UPI or card`}</button>}
+            {!waitingForPay && r.ordering.allowPayLater && <div className="small muted" style={{ textAlign: "center" }}>{canPay ? "Or pay at the counter." : "Please pay at the counter."}</div>}
+          </div>
+        )}
+        {o.hasInvoice && <Link className="btn" to={`/o/${token}/invoice`}>View bill</Link>}
+        <Link className="small" to={`/r/${r.slug}`} style={{ textAlign: "center" }}>Back to the menu</Link>
+      </div>
+
+      {mock && (
+        <Modal title="Test payment" onClose={() => { void cancel(token, mock.providerOrderId); setMock(null); void res.reload(); }}>
+          <div className="stack">
+            <div className="notice">This server is in payment test mode. No money moves. With Razorpay switched on, guests see Razorpay's UPI and card checkout here.</div>
+            <div className="row between"><span>{mock.restaurantName} · Order #{mock.orderNumber}</span><b>{inr(mock.amountPaise)}</b></div>
+            <div className="row">
+              <button className="btn primary" onClick={async () => { try { await mockComplete(token, mock.providerOrderId); } catch (e) { setError((e as Error).message); } setMock(null); void res.reload(); }}>Pay (test)</button>
+              <button className="btn" onClick={() => { void cancel(token, mock.providerOrderId); setMock(null); void res.reload(); }}>Cancel</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
