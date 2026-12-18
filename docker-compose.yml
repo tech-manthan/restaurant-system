@@ -1,0 +1,35 @@
+# Self-host the restaurant system on your own server:
+#   cp .env.example .env   (then set APP_SECRET and the rest)
+#   docker compose up -d
+#   docker compose exec app node dist/seed.js   (optional demo restaurant)
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: restaurant
+      POSTGRES_USER: restaurant
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U restaurant -d restaurant"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    image: restaurant-system:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://restaurant:${POSTGRES_PASSWORD}@db:5432/restaurant
+    ports:
+      - "${APP_PORT:-8080}:8080"
+
+volumes:
+  db-data:

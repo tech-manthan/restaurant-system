@@ -1,0 +1,96 @@
+# Restaurant system
+
+One codebase for running restaurants: QR menu ordering, POS billing, a live kitchen screen, UPI/card payments through Razorpay, GST invoices, staff accounts and reports.
+
+It runs two ways from the same code:
+
+- **Hosted (SaaS):** many restaurants on one server. Each one signs up, gets its own space at `/r/<their-name>` and its own settings.
+- **Self-hosted:** a restaurant runs it on its own server with Docker. A signed licence key unlocks the paid modules.
+
+Every restaurant space can be shaped to fit it: modules are switched on or off per restaurant, and branding, GST rules, invoice numbering, ordering rules, payment keys and staff roles are all per-restaurant settings. Nothing is forked per customer.
+
+## What's in the MVP
+
+| Area | What works |
+| --- | --- |
+| Guest QR menu | Table QR codes open a branded menu at `/r/<slug>/t/<table>`. Guests search, filter veg, pick add-ons, add kitchen notes, place the order and follow it live. Takeaway uses `/r/<slug>`. |
+| Payments | UPI and card through Razorpay Checkout, verified on the server by signature and by webhook. Cash, card and UPI at the counter. A test-mode checkout (`PAYMENTS_MODE=mock`) lets you try the whole flow with no keys. Optional "pay before the kitchen sees it". |
+| POS | Counter, table and takeaway orders with add-ons, live totals and payment. |
+| Kitchen display | `/kitchen`: live New / Preparing / Ready columns, chime for new orders, late tickets highlighted. |
+| Menu | Categories, dishes, prices, per-dish GST rate, veg/non-veg, photos, add-ons, sold-out toggle. |
+| Tables | Tables with printable QR sheets; a code can be replaced if a photo of it leaks. |
+| GST invoices | Tax invoice or bill of supply, CGST/SGST split, prices with or without tax, rounding, numbers per financial year (`INV/2026-27/0001`). Guests can open and save their bill. |
+| Staff | Owner, manager, cashier, kitchen and waiter roles. |
+| Reports | Sales, orders, average order, GST, payment methods, top dishes, busy hours, sales by day. |
+| Settings | Branding (name, colour, logo, cover), GST, invoice prefix and footer, ordering rules, modules, Razorpay keys (stored encrypted), staff. |
+| Live updates | Postgres LISTEN/NOTIFY to Server-Sent Events, so several servers can share one database. |
+
+Planned modules are already in the module registry (Settings › Modules shows them as coming soon) so they plug in as switches: inventory, table layout and call-waiter, split bills, Swiggy/Zomato sync, offline billing, loyalty, coupons, feedback, WhatsApp bills, multi-outlet, recipe inventory, supplier POs, reservations, shifts and tips, AI insights, printers and hardware, website builder, Tally/Zoho export.
+
+## Layout
+
+```
+packages/shared   money, GST maths, module registry, settings schema, order rules (used by API and web)
+apps/api          Fastify + PostgreSQL API, migrations, seed, licence tool
+apps/web          React + Vite web app (staff screens and guest pages)
+```
+
+## Run it locally
+
+Needs Node 20+, pnpm 10 and PostgreSQL 14+.
+
+```bash
+pnpm install
+createdb restaurant                       # or point DATABASE_URL at any empty database
+pnpm migrate
+pnpm seed                                 # demo restaurant "Spice Route"
+pnpm dev                                  # API on :8080, web on :5173
+```
+
+Open http://localhost:5173 and sign in with restaurant `spice-route`, `owner@spiceroute.test`, password `spiceroute123`. The seed also adds `kitchen@spiceroute.test` and `cashier@spiceroute.test` with the same password. Open Tables & QR codes to get a table's menu link.
+
+The API reads settings from environment variables (see `.env.example`). Defaults suit local development: database `postgres://postgres@localhost:5432/restaurant`, payments in test mode.
+
+Tests (the API tests create and drop their own throwaway databases):
+
+```bash
+TEST_DATABASE_URL=postgres://postgres@localhost:5432/postgres pnpm test
+pnpm typecheck
+```
+
+## Run it with Docker
+
+```bash
+cp .env.example .env      # set POSTGRES_PASSWORD, APP_SECRET and PUBLIC_URL
+docker compose up -d --build
+docker compose exec app node dist/seed.js     # optional demo restaurant
+```
+
+The app listens on port 8080 (change `APP_PORT`). It applies database migrations on start (set `AUTO_MIGRATE=false` to run `node dist/migrate-cli.js` yourself). Put it behind HTTPS (Caddy, Nginx or a cloud load balancer) and set `PUBLIC_URL` to the public address, because table QR codes use it.
+
+### Self-host licences
+
+With `DEPLOY_MODE=selfhost` and no licence, the core runs (QR ordering, POS, kitchen display) for one restaurant. A licence unlocks the other modules and sets how many restaurants the server may hold.
+
+```bash
+pnpm issue-licence keygen                                  # once, by the vendor; keep the private key safe
+LICENCE_PRIVATE_KEY=... pnpm issue-licence issue "Spice Route Pvt Ltd" 1 2027-12-31
+```
+
+Put the printed key in the customer's `.env` as `LICENSE_KEY`, with the vendor's `LICENSE_PUBLIC_KEY`.
+
+## Payments with Razorpay
+
+1. Keep `PAYMENTS_MODE=mock` to try everything with a simulated checkout.
+2. To use Razorpay, set `PAYMENTS_MODE=razorpay` and use **test** keys (`rzp_test_...`) from the Razorpay dashboard until you're ready to go live.
+3. Keys can be platform-wide (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`) or per restaurant (Settings › Payments, saved encrypted with `APP_SECRET`).
+4. Add a webhook in Razorpay pointing to `https://<your-domain>/api/webhooks/razorpay/<slug>` for `payment.captured`, `order.paid` and `payment.failed`, with the same webhook secret.
+
+Amounts are always computed on the server from the menu; the browser's prices are never trusted.
+
+## Security notes
+
+- `APP_SECRET` signs staff logins and encrypts stored Razorpay secrets. The server refuses to start in production with the development default.
+- Each restaurant's data is scoped by tenant in every query; tests check that one restaurant can't read another's.
+- Guests only see their own order, through an unguessable link.
+- Login, signup, guest ordering and payment endpoints are rate limited.
