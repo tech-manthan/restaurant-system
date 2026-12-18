@@ -10,6 +10,7 @@ import { OrdersPage } from "./staff/Orders";
 import { PosPage } from "./staff/Pos";
 import { KitchenPage } from "./staff/Kitchen";
 import { ReportsPage } from "./staff/Reports";
+import { InventoryPage } from "./staff/Inventory";
 import { SettingsPage } from "./staff/Settings";
 import { StaffInvoicePage } from "./staff/InvoicePage";
 import { GuestMenu } from "./guest/GuestMenu";
@@ -49,6 +50,7 @@ export function App() {
                 <Route path="orders" element={<OrdersPage />} />
                 <Route path="menu" element={<MenuPage />} />
                 <Route path="tables" element={<TablesPage />} />
+                <Route path="inventory" element={<InventoryPage />} />
                 <Route path="reports" element={<ReportsPage />} />
                 <Route path="settings" element={<SettingsPage />} />
               </Route>

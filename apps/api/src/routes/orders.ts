@@ -9,6 +9,7 @@ import { streamEvents } from "../sse";
 import { getInvoice, issueInvoice } from "../services/invoices";
 import { recordCounterPayment } from "../services/payments";
 import { getOrder, loadOrders, placeOrder, publishOrder, setOrderStatus, type OrderRow } from "../services/orders";
+import { syncOrderStock } from "../services/inventory";
 import { requireModule } from "../tenant";
 import { parse } from "../validate";
 
@@ -80,8 +81,10 @@ export async function orderRoutes(app: FastifyInstance, ctx: AppContext) {
     const { status } = parse(z.object({ status: z.enum(ORDER_STATUSES) }), req.body);
     const role = req.staff!.role;
     if (role !== "owner" && !STATUS_ROLES[status].includes(role)) throw forbidden(`Your role can't mark orders ${status}`);
+    const t = await tenantById(ctx, req.staff!.tenantId);
     const o = await withTx(ctx.db, async (c) => {
       const updated = await setOrderStatus(c, req.staff!.tenantId, req.params.id, status);
+      await syncOrderStock(c, t, updated);
       await publishOrder(ctx.bus, c, updated, "order.updated");
       return updated;
     });

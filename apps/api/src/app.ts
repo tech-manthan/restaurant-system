@@ -8,6 +8,7 @@ import type { AppContext } from "./context";
 import { HttpError } from "./errors";
 import { adminRoutes } from "./routes/admin";
 import { authRoutes } from "./routes/auth";
+import { inventoryRoutes } from "./routes/inventory";
 import { menuRoutes } from "./routes/menu";
 import { orderRoutes } from "./routes/orders";
 import { publicRoutes } from "./routes/public";
@@ -61,6 +62,7 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {})
   await tableRoutes(app, ctx);
   await orderRoutes(app, ctx);
   await reportRoutes(app, ctx);
+  await inventoryRoutes(app, ctx);
   await publicRoutes(app, ctx);
   await webhookRoutes(app, ctx);
 

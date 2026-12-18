@@ -5,6 +5,9 @@ export type Queryable = pg.Pool | pg.PoolClient;
 
 // Return bigint/numeric counts as JS numbers (values here stay well below 2^53).
 pg.types.setTypeParser(20, (v) => Number(v));
+pg.types.setTypeParser(1700, (v) => Number(v));
+// Calendar dates stay plain YYYY-MM-DD strings, so no timezone shift creeps in.
+pg.types.setTypeParser(1082, (v) => v);
 
 export function createPool(url: string): Db {
   return new pg.Pool({ connectionString: url, max: 10 });

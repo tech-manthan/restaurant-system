@@ -50,7 +50,8 @@ export function allowedModules(cfg: Config, licence: LicenceState, plan: string)
     if (!licence.valid) return UNLICENSED_MODULES;
     return licence.payload?.modules ?? null;
   }
-  return PLANS[plan] ?? PLANS.starter ?? null;
+  // `pro` is null (no cap), so check membership rather than `??`, which would fall back to starter
+  return Object.hasOwn(PLANS, plan) ? PLANS[plan]! : PLANS.starter!;
 }
 
 export function toTenant(row: TenantRow, allowed: ModuleKey[] | null): Tenant {

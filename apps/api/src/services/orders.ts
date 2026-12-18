@@ -10,6 +10,7 @@ export interface OrderRow {
   id: string;
   tenant_id: string;
   number: number;
+  stock_deducted?: boolean;
   table_id: string | null;
   table_label: string | null;
   source: "qr" | "pos";
