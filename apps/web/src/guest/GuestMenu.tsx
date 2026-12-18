@@ -83,9 +83,9 @@ export function GuestMenu() {
 
   return (
     <div className="guest">
-      <header className="g-hero" style={r.branding.coverUrl ? { backgroundImage: `linear-gradient(rgba(255,255,255,.88),rgba(255,255,255,.92)), url(${r.branding.coverUrl})`, backgroundSize: "cover" } : undefined}>
+      <header className="g-hero" style={r.branding.coverUrl ? { backgroundImage: `linear-gradient(rgba(255,255,255,.88),rgba(255,255,255,.92)), url("${r.branding.coverUrl.replace(/["\\()]/g, "")}")`, backgroundSize: "cover" } : undefined}>
         <div className="row">
-          {r.branding.logoUrl && <img src={r.branding.logoUrl} alt="" width={48} height={48} style={{ borderRadius: 12, objectFit: "cover" }} />}
+          {/^https:\/\//.test(r.branding.logoUrl ?? "") && <img src={r.branding.logoUrl} alt="" width={48} height={48} style={{ borderRadius: 12, objectFit: "cover" }} />}
           <div className="grow">
             <div className="name">{name}</div>
             {r.branding.tagline && <div className="muted small">{r.branding.tagline}</div>}
@@ -127,7 +127,7 @@ export function GuestMenu() {
                   {i.addons.length > 0 && <div className="small muted">Add-ons available</div>}
                 </div>
                 <div className="stack" style={{ alignItems: "center", gap: 6 }}>
-                  {i.image_url && <img src={i.image_url} alt="" loading="lazy" />}
+                  {/^https:\/\//.test(i.image_url) && <img src={i.image_url} alt="" loading="lazy" />}
                   {!i.is_available ? (
                     <span className="small muted">Sold out</span>
                   ) : !canOrder ? null : n === 0 ? (

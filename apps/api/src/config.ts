@@ -45,10 +45,19 @@ const envSchema = z.object({
 
 export type Config = z.infer<typeof envSchema>;
 
+/** Secrets that appear in our own docs and examples: anyone could sign logins with them. */
+const KNOWN_SECRETS = new Set(["replace-with-a-long-random-secret", "test-secret-0123456789", "changeme", "change-me", "secret"]);
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const cfg = envSchema.parse(env);
-  if (cfg.NODE_ENV === "production" && cfg.APP_SECRET.startsWith("dev-only")) {
-    throw new Error("Set APP_SECRET to a long random value in production");
+  if (cfg.NODE_ENV === "production") {
+    if (cfg.APP_SECRET.startsWith("dev-only") || KNOWN_SECRETS.has(cfg.APP_SECRET) || cfg.APP_SECRET.length < 32) {
+      throw new Error("Set APP_SECRET to a long random value (32 characters or more) in production, for example: openssl rand -base64 48");
+    }
+    // simulated payments mark bills paid with no money: never by accident on a live server
+    if (cfg.PAYMENTS_MODE === "mock" && env.ALLOW_MOCK_PAYMENTS !== "true") {
+      throw new Error("PAYMENTS_MODE=mock lets anyone mark a bill paid. Use PAYMENTS_MODE=razorpay in production, or set ALLOW_MOCK_PAYMENTS=true for a demo server.");
+    }
   }
   return cfg;
 }

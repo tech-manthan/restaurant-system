@@ -21,6 +21,9 @@ COPY --from=build /out/package.json ./package.json
 COPY --from=build /src/apps/api/dist ./dist
 COPY --from=build /src/apps/api/migrations ./migrations
 COPY --from=build /src/apps/web/dist ./web
+# Our licence public key, fixed in the image so an environment variable can't replace it.
+ARG LICENSE_PUBLIC_KEY=""
+RUN if [ -n "$LICENSE_PUBLIC_KEY" ]; then echo "$LICENSE_PUBLIC_KEY" > /app/licence-public-key.txt && chmod 444 /app/licence-public-key.txt; fi
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD wget -qO- http://127.0.0.1:8080/api/health || exit 1

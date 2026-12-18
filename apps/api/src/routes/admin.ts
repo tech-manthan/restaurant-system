@@ -145,7 +145,9 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext) {
     }
     const r = await ctx.db.query(
       `UPDATE users SET name=coalesce($3,name), role=coalesce($4,role), is_active=coalesce($5,is_active),
-              password_hash=coalesce($6,password_hash)
+              password_hash=coalesce($6,password_hash),
+              -- a new password, a new role or switching off signs this person out everywhere
+              token_version = token_version + CASE WHEN $6::text IS NOT NULL OR ($4::text IS NOT NULL AND $4 <> role) OR $5 = false THEN 1 ELSE 0 END
         WHERE tenant_id=$1 AND id=$2 RETURNING id, email, name, role, is_active`,
       [t.id, req.params.id, input.name ?? null, input.role ?? null, input.isActive ?? null, input.password ? await hashPassword(input.password) : null],
     );

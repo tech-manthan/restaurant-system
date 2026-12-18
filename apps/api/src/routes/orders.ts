@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { ORDER_STATUSES, PAYMENT_METHODS, placeOrderInput, type OrderStatus, type Role } from "@parosa/shared";
 import { z } from "zod";
-import { requireStaff, verifyStaffToken } from "../auth";
+import { requireStaff, signStreamTicket, verifyStreamTicket } from "../auth";
 import { tenantById, type AppContext } from "../context";
 import { withTx } from "../db";
 import { forbidden, unauthorized } from "../errors";
@@ -85,6 +85,11 @@ export async function orderRoutes(app: FastifyInstance, ctx: AppContext) {
     if (role !== "owner" && !STATUS_ROLES[status].includes(role)) throw forbidden(`Your role can't mark orders ${status}`);
     const t = await tenantById(ctx, req.staff!.tenantId);
     const o = await withTx(ctx.db, async (c) => {
+      if (status === "cancelled" && role !== "owner" && role !== "manager") {
+        // cancelling a paid bill takes the money out of the books, so it's a manager's call
+        const cur = await c.query<{ payment_status: string }>("SELECT payment_status FROM orders WHERE tenant_id=$1 AND id=$2", [req.staff!.tenantId, req.params.id]);
+        if (cur.rows[0]?.payment_status === "paid") throw forbidden("Only a manager can cancel a paid order");
+      }
       const updated = await setOrderStatus(c, req.staff!.tenantId, req.params.id, status);
       await syncOrderStock(c, t, updated);
       if (updated.status === "cancelled") await afterCancelled(c, t, updated);
@@ -132,17 +137,22 @@ export async function orderRoutes(app: FastifyInstance, ctx: AppContext) {
     };
   });
 
-  // live events for POS / kitchen / dashboard. EventSource can't send headers, so the token comes as ?access_token=
-  app.get("/api/stream", async (req, reply) => {
-    const token = (req.query as { access_token?: string }).access_token;
-    if (!token) throw unauthorized();
-    let claims;
+  // live events for POS / kitchen / dashboard. EventSource can't send headers, so the app first
+  // swaps its login for a two-minute ticket and opens the stream with that; the login never sits in a URL.
+  app.post("/api/stream/ticket", { preHandler: anyStaff }, async (req) => ({ ticket: await signStreamTicket(req.staff!, S) }));
+
+  app.get("/api/stream", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const ticket = (req.query as { ticket?: string }).ticket;
+    if (!ticket) throw unauthorized();
+    let t: { userId: string; tenantId: string };
     try {
-      claims = await verifyStaffToken(token, S);
+      t = await verifyStreamTicket(ticket, S);
     } catch {
       throw unauthorized("Your session has expired. Please sign in again.");
     }
-    streamEvents(req, reply, ctx.bus, (e) => e.tenantId === claims.tenantId, (e) => ({
+    const ok = await ctx.db.query("SELECT 1 FROM users u JOIN tenants x ON x.id=u.tenant_id WHERE u.id=$1 AND u.tenant_id=$2 AND u.is_active AND x.status='active'", [t.userId, t.tenantId]);
+    if (!ok.rows[0]) throw unauthorized("Your session has ended. Please sign in again.");
+    streamEvents(req, reply, ctx.bus, (e) => e.tenantId === t.tenantId, (e) => ({
       type: e.type, orderId: e.orderId, status: e.status, paymentStatus: e.paymentStatus, kitchenVisible: e.kitchenVisible,
     }));
   });

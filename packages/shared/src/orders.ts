@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { imageUrl } from "./urls";
 
 export const ORDER_STATUSES = ["placed", "accepted", "preparing", "ready", "served", "completed", "cancelled"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
@@ -65,7 +66,7 @@ export const menuItemInput = z.object({
   taxRateBp: z.number().int().min(0).max(2800).nullable().optional(),
   isVeg: z.boolean().default(true),
   isAvailable: z.boolean().default(true),
-  imageUrl: z.string().url().max(500).optional().or(z.literal("")),
+  imageUrl: imageUrl.optional(),
   sort: z.number().int().default(0),
   addons: z.array(addonSchema).max(30).default([]),
 });

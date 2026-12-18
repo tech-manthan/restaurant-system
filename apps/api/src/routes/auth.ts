@@ -4,10 +4,14 @@ import { z } from "zod";
 import { requireStaff, signStaffToken } from "../auth";
 import { tenantById, type AppContext } from "../context";
 import { withTx } from "../db";
-import { conflict, forbidden, unauthorized } from "../errors";
+import { conflict, forbidden, tooMany, unauthorized } from "../errors";
 import { hashPassword, verifyPassword } from "../security";
 import { moduleView, publicTenant } from "../tenant";
 import { parse } from "../validate";
+
+const LOCK_AFTER = 10;
+// a real scrypt hash of a random password, checked when the account doesn't exist so timing gives nothing away
+const DUMMY_HASH = "scrypt$AAAAAAAAAAAAAAAAAAAAAA==$" + Buffer.alloc(64).toString("base64");
 
 export const RESERVED = new Set(["admin", "api", "app", "www", "login", "signup", "static", "assets", "r", "invoice", "help"]);
 
@@ -46,24 +50,36 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.post("/api/auth/login", { config: { rateLimit: { max: 20, timeWindow: "15 minutes" } } }, async (req) => {
     const input = parse(loginInput, req.body);
-    const r = await ctx.db.query<{ id: string; tenant_id: string; name: string; role: string; password_hash: string; is_active: boolean }>(
-      `SELECT u.id, u.tenant_id, u.name, u.role, u.password_hash, u.is_active
+    const slug = input.slug.toLowerCase();
+    const email = input.email.toLowerCase();
+    // ten wrong passwords for one login in 15 minutes locks that login for a while, from any address
+    const fails = await ctx.db.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM login_failures WHERE tenant_slug=$1 AND email=$2 AND failed_at > now() - interval '15 minutes'",
+      [slug, email],
+    );
+    if (fails.rows[0]!.n >= LOCK_AFTER) throw tooMany("Too many wrong tries. Please wait 15 minutes and try again.");
+    const r = await ctx.db.query<{ id: string; tenant_id: string; name: string; role: string; password_hash: string; is_active: boolean; token_version: number }>(
+      `SELECT u.id, u.tenant_id, u.name, u.role, u.password_hash, u.is_active, u.token_version
          FROM users u JOIN tenants t ON t.id = u.tenant_id
         WHERE t.slug=$1 AND u.email=$2 AND t.status='active'`,
-      [input.slug.toLowerCase(), input.email.toLowerCase()],
+      [slug, email],
     );
     const u = r.rows[0];
-    // same message for every failure so emails can't be probed
-    if (!u || !u.is_active || !(await verifyPassword(input.password, u.password_hash))) {
+    // same message for every failure so emails can't be probed; a missing account still costs a hash
+    const good = u ? await verifyPassword(input.password, u.password_hash) : (await verifyPassword(input.password, DUMMY_HASH), false);
+    if (!u || !u.is_active || !good) {
+      await ctx.db.query("INSERT INTO login_failures (tenant_slug, email) VALUES ($1,$2)", [slug, email]);
+      if (Math.random() < 0.02) await ctx.db.query("DELETE FROM login_failures WHERE failed_at < now() - interval '1 day'");
       throw unauthorized("Email, password or restaurant address is wrong");
     }
-    const token = await signStaffToken({ userId: u.id, tenantId: u.tenant_id, role: u.role as never, name: u.name }, ctx.cfg.APP_SECRET);
+    await ctx.db.query("DELETE FROM login_failures WHERE tenant_slug=$1 AND email=$2", [slug, email]);
+    const token = await signStaffToken({ userId: u.id, tenantId: u.tenant_id, role: u.role as never, name: u.name, tv: u.token_version }, ctx.cfg.APP_SECRET);
     return { token, tenantSlug: input.slug.toLowerCase() };
   });
 
   app.get("/api/auth/me", { preHandler: requireStaff(ctx.cfg.APP_SECRET) }, async (req) => {
     const t = await tenantById(ctx, req.staff!.tenantId);
-    const u = await ctx.db.query<{ is_active: boolean; email: string }>("SELECT is_active, email FROM users WHERE id=$1", [req.staff!.userId]);
+    const u = await ctx.db.query<{ is_active: boolean; email: string }>("SELECT is_active, email FROM users WHERE id=$1 AND tenant_id=$2", [req.staff!.userId, req.staff!.tenantId]);
     if (!u.rows[0]?.is_active) throw unauthorized("This account is switched off");
     return {
       user: { id: req.staff!.userId, name: req.staff!.name, role: req.staff!.role, email: u.rows[0].email },

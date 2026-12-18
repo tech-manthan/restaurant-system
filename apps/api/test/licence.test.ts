@@ -44,3 +44,18 @@ describe("self-hosted without a licence", () => {
     expect(turnOn.statusCode).toBe(403);
   });
 });
+
+import { writeFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { licencePublicKey } from "../src/licence";
+
+describe("baked licence key", () => {
+  it("ignores a public key swapped in through the environment once one is baked in", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "lic-"));
+    const file = path.join(dir, "licence-public-key.txt");
+    expect(licencePublicKey("FROM-ENV", file)).toBe("FROM-ENV");
+    writeFileSync(file, "BAKED-KEY\n");
+    expect(licencePublicKey("ATTACKER-KEY", file)).toBe("BAKED-KEY");
+  });
+});

@@ -172,13 +172,13 @@ export async function orgRoutes(app: FastifyInstance, ctx: AppContext) {
     const g = await orgAdmin(req);
     if (!g.outletIds.includes(req.params.id)) throw notFound("That outlet isn't in your group");
     const me = (await ctx.db.query<{ email: string }>("SELECT email FROM users WHERE id=$1", [req.staff!.userId])).rows[0]!;
-    const target = (await ctx.db.query<{ id: string; name: string; status: string }>(
-      `SELECT u.id, u.name, t.status FROM org_admins a JOIN users u ON u.id=a.user_id JOIN tenants t ON t.id=a.tenant_id
+    const target = (await ctx.db.query<{ id: string; name: string; status: string; token_version: number }>(
+      `SELECT u.id, u.name, t.status, u.token_version FROM org_admins a JOIN users u ON u.id=a.user_id JOIN tenants t ON t.id=a.tenant_id
         WHERE a.org_id=$1 AND a.tenant_id=$2 AND u.email=$3 AND u.role='owner' AND u.is_active`,
       [g.orgId, req.params.id, me.email],
     )).rows[0];
     if (!target || target.status !== "active") throw forbidden("You don't have an owner login at that outlet");
-    const token = await signStaffToken({ userId: target.id, tenantId: req.params.id, role: "owner", name: target.name }, ctx.cfg.APP_SECRET);
+    const token = await signStaffToken({ userId: target.id, tenantId: req.params.id, role: "owner", name: target.name, tv: target.token_version }, ctx.cfg.APP_SECRET);
     return { token };
   });
 

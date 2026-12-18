@@ -69,7 +69,7 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
     return { restaurant: publicTenant(t), ...menu, defaultTaxRateBp: t.settings.tax.defaultRateBp };
   });
 
-  app.get<{ Params: { slug: string; token: string } }>("/api/public/r/:slug/tables/:token", async (req) => {
+  app.get<{ Params: { slug: string; token: string } }>("/api/public/r/:slug/tables/:token", { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req) => {
     const t = await tenantBySlug(ctx, req.params.slug);
     const r = await ctx.db.query("SELECT label, seats FROM dining_tables WHERE tenant_id=$1 AND qr_token=$2 AND is_active", [t.id, req.params.token]);
     if (!r.rows[0]) throw notFound("This table QR code is no longer valid. Please ask the staff for help.");
@@ -96,7 +96,7 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
     },
   );
 
-  app.get<{ Params: { token: string } }>("/api/public/orders/:token", async (req) => {
+  app.get<{ Params: { token: string } }>("/api/public/orders/:token", { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req) => {
     const o = await getOrderByToken(ctx.db, req.params.token);
     const t = await tenantById(ctx, o.tenant_id);
     const splits = has(t, "split_bills")
@@ -116,7 +116,7 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
     return { order: guestView(o), restaurant: publicTenant(t), splits, feedback, pointsEarned, couponsOn: has(t, "coupons") };
   });
 
-  app.get<{ Params: { token: string } }>("/api/public/orders/:token/stream", async (req, reply) => {
+  app.get<{ Params: { token: string } }>("/api/public/orders/:token/stream", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
     const o = await getOrderByToken(ctx.db, req.params.token);
     streamEvents(req, reply, ctx.bus, (e) => e.orderId === o.id, (e) => ({ status: e.status, paymentStatus: e.paymentStatus }));
   });
@@ -230,7 +230,7 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
     },
   );
 
-  app.get<{ Params: { token: string } }>("/api/public/reservations/:token", async (req) => {
+  app.get<{ Params: { token: string } }>("/api/public/reservations/:token", { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req) => {
     const r = await ctx.db.query(
       `SELECT r.tenant_id, r.number, r.guest_name, r.party_size, r.starts_at, r.status FROM reservations r WHERE r.public_token=$1`,
       [req.params.token],
@@ -253,7 +253,7 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   // ---------- waitlist position ----------
-  app.get<{ Params: { token: string } }>("/api/public/waitlist/:token", async (req) => {
+  app.get<{ Params: { token: string } }>("/api/public/waitlist/:token", { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req) => {
     const r = await ctx.db.query<{ id: string; tenant_id: string; guest_name: string; party_size: number; status: string; quoted_min: number; created_at: Date }>(
       "SELECT id, tenant_id, guest_name, party_size, status, quoted_min, created_at FROM waitlist WHERE public_token=$1",
       [req.params.token],
@@ -271,9 +271,11 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
     };
   });
 
-  app.get<{ Params: { token: string } }>("/api/public/orders/:token/invoice", async (req) => {
+  app.get<{ Params: { token: string } }>("/api/public/orders/:token/invoice", { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req) => {
     const o = await getOrderByToken(ctx.db, req.params.token);
     if (!o.invoice_id) throw notFound("No invoice yet");
-    return getInvoice(ctx.db, o.tenant_id, o.invoice_id);
+    // the bill itself, without the restaurant's internal ids
+    const inv = await getInvoice(ctx.db, o.tenant_id, o.invoice_id);
+    return { invoice_no: inv.invoice_no, issued_at: inv.issued_at, total_paise: inv.total_paise, data: inv.data };
   });
 }

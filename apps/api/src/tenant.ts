@@ -3,7 +3,7 @@ import {
   isModuleEnabled,
   MODULE_KEYS,
   MODULES,
-  settingsSchema,
+  readSettings,
   type ModuleKey,
   type ModuleState,
   type TenantSettings,
@@ -55,7 +55,7 @@ export function allowedModules(cfg: Config, licence: LicenceState, plan: string)
 }
 
 export function toTenant(row: TenantRow, allowed: ModuleKey[] | null): Tenant {
-  const settings = settingsSchema.parse(row.settings ?? {});
+  const settings = readSettings(row.settings);
   return { ...row, settings, allowed, enabled: enabledModules(row.modules ?? {}, allowed) };
 }
 

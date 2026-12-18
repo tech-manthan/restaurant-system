@@ -2,5 +2,14 @@
 **/dist
 **/coverage
 .git
-.env
+**/.env
 *.log
+**/dist-*
+**/.env.*
+!.env.example
+apps/mobile-guest
+apps/mobile-staff
+apps/desktop
+**/.task-notes
+**/*.pem
+**/*.key

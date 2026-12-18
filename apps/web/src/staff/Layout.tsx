@@ -24,7 +24,7 @@ export function Layout() {
       </div>
       <nav className={`side ${open ? "open" : ""}`} aria-label="Main">
         <div className="brand">
-          {me.tenant.branding.logoUrl ? (
+          {/^https:\/\//.test(me.tenant.branding.logoUrl ?? "") ? (
             <img className="logo" src={me.tenant.branding.logoUrl} alt="" width={30} height={30} />
           ) : (
             <span className="logo">{name.slice(0, 1).toUpperCase()}</span>

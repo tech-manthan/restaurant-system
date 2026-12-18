@@ -172,7 +172,7 @@ export async function applyEvent(ctx: AppContext, t: Tenant, ch: ChannelRow, ev:
       if (o.status !== "completed" && o.status !== "cancelled") {
         const meta = { ...(o.delivery_meta ?? {}), cancelReason: ev.reason?.slice(0, 200) ?? null, cancelledBy: ch.platform };
         const u = await c.query<OrderRow>(
-          "UPDATE orders SET status='cancelled', delivery_status='cancelled', delivery_meta=$3, updated_at=now() WHERE tenant_id=$1 AND id=$2 RETURNING *",
+          "UPDATE orders SET status='cancelled', delivery_status='cancelled', payment_status=CASE WHEN payment_status='paid' THEN 'refunded' ELSE payment_status END, delivery_meta=$3, updated_at=now() WHERE tenant_id=$1 AND id=$2 RETURNING *",
           [t.id, o.id, JSON.stringify(meta)],
         );
         next = u.rows[0]!;

@@ -197,7 +197,13 @@ export async function setOrderStatus(c: PoolClient, tenantId: string, orderId: s
   if (o.status === to) return o;
   if (!canTransition(o.status, to)) throw conflict(`Can't move an order from ${o.status} to ${to}`);
   if (to === "completed" && o.payment_status !== "paid") throw conflict("Take payment before completing the order");
-  const u = await c.query<OrderRow>("UPDATE orders SET status=$3, updated_at=now() WHERE tenant_id=$1 AND id=$2 RETURNING *", [tenantId, orderId, to]);
+  // a paid order that is cancelled owes the guest their money back: mark it, so the books and the till agree
+  const u = await c.query<OrderRow>(
+    `UPDATE orders SET status=$3, updated_at=now(),
+        payment_status = CASE WHEN $3='cancelled' AND payment_status='paid' THEN 'refunded' ELSE payment_status END
+      WHERE tenant_id=$1 AND id=$2 RETURNING *`,
+    [tenantId, orderId, to],
+  );
   return u.rows[0]!;
 }
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { imageUrl } from "./urls";
 import { deliverySettingsSchema } from "./delivery";
 import { hardwareSettingsSchema } from "./hardware";
 import { accountingSettingsSchema } from "./accounting";
@@ -10,8 +11,9 @@ export const brandingSchema = z.object({
   displayName: z.string().max(120).optional(),
   tagline: z.string().max(200).optional(),
   primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#0F766E"),
-  logoUrl: z.string().url().max(500).optional().or(z.literal("")),
-  coverUrl: z.string().url().max(500).optional().or(z.literal("")),
+  // https only, with no quotes, brackets or spaces, so a link can't break out of an image or a CSS url()
+  logoUrl: imageUrl.optional(),
+  coverUrl: imageUrl.optional(),
 });
 
 export const taxSchema = z.object({
@@ -86,4 +88,24 @@ export function mergeSettings(current: unknown, patch: unknown): TenantSettings 
     }
   }
   return settingsSchema.parse(merged);
+}
+
+/**
+ * Read stored settings without failing: anything that no longer passes today's rules
+ * (say an old http picture link) falls back to its default instead of breaking the restaurant.
+ */
+export function readSettings(raw: unknown): TenantSettings {
+  let cur: unknown = structuredClone(raw ?? {});
+  for (let i = 0; i < 20; i++) {
+    const r = settingsSchema.safeParse(cur);
+    if (r.success) return r.data;
+    for (const issue of r.error.issues) {
+      let node = cur as Record<string, unknown>;
+      const path = issue.path.map(String);
+      for (const k of path.slice(0, -1)) node = (node?.[k] ?? {}) as Record<string, unknown>;
+      if (node && typeof node === "object") delete node[path[path.length - 1]!];
+      if (!path.length) cur = {};
+    }
+  }
+  return settingsSchema.parse({});
 }

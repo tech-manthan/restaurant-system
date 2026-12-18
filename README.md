@@ -177,7 +177,15 @@ Turn on the **Swiggy/Zomato sync** module, then open **Delivery** and connect ea
 
 ## Security notes
 
-- `APP_SECRET` signs staff logins and encrypts stored Razorpay secrets. The server refuses to start in production with the development default.
-- Each restaurant's data is scoped by tenant in every query; tests check that one restaurant can't read another's.
-- Guests only see their own order, through an unguessable link.
-- Login, signup, guest ordering and payment endpoints are rate limited.
+The full findings report is in [SECURITY.md](SECURITY.md).
+
+- `APP_SECRET` signs staff logins and encrypts stored Razorpay secrets. In production the server refuses to start with a placeholder, `dev-only…` or under-32-character secret.
+- In production the server also refuses `PAYMENTS_MODE=mock` unless `ALLOW_MOCK_PAYMENTS=true` is set on purpose, for a demo.
+- Every request checks the person and the restaurant in the database. Switching someone off, changing their role or changing a password ends their old logins at once.
+- Ten wrong passwords for one login in 15 minutes lock that login for the rest of the window.
+- The live order stream opens with a short-lived ticket, never with a login in its address.
+- Each restaurant's data is scoped by tenant in every query, and a test sweeps every staff route with another restaurant's ids.
+- Guests only see their own order, through an unguessable link. Public lookups, login, signup, guest ordering and payment endpoints are rate limited.
+- Picture links must be https. Pages carry a strict content security policy and can't be framed.
+- Self-host images bake in the licence public key with `--build-arg LICENSE_PUBLIC_KEY=...`, and the licence is checked again every hour.
+- Network printing to the LAN is off unless `LAN_PRINTING=true`, and only private addresses on ports 9100–9109 are allowed.

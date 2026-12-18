@@ -1,4 +1,5 @@
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { isModuleKey, type ModuleKey } from "@parosa/shared";
 
 /**
@@ -56,3 +57,18 @@ export function checkLicence(licence: string | undefined, publicKeyB64: string |
 
 /** Modules a self-host install may use without a valid licence (a free core). */
 export const UNLICENSED_MODULES: ModuleKey[] = ["qr_ordering", "pos", "kds"];
+
+/**
+ * The key licences are checked against. A key baked into the image at build time
+ * (licence-public-key.txt next to the server) wins over LICENSE_PUBLIC_KEY, so whoever runs a
+ * self-host server can't swap in a key of their own just by changing an environment variable.
+ */
+export function licencePublicKey(envKey: string | undefined, bakedFile = process.env.PAROSA_LICENCE_KEY_FILE ?? "licence-public-key.txt"): string | undefined {
+  try {
+    const baked = readFileSync(bakedFile, "utf8").trim();
+    if (baked) return baked;
+  } catch {
+    /* no baked key: a development or source build */
+  }
+  return envKey;
+}

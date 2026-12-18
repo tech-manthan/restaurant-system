@@ -13,3 +13,4 @@ export * from "./insights";
 export * from "./hardware";
 export * from "./accounting";
 export * from "./website";
+export * from "./urls";
