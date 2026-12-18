@@ -1,0 +1,39 @@
+import { z } from "zod";
+
+const envSchema = z.object({
+  NODE_ENV: z.string().default("development"),
+  PORT: z.coerce.number().int().default(8080),
+  HOST: z.string().default("0.0.0.0"),
+  DATABASE_URL: z.string().default("postgres://postgres@localhost:5432/restaurant"),
+  /** Signs logins and encrypts stored payment keys. Must be long and random in production. */
+  APP_SECRET: z.string().min(16).default("dev-only-secret-change-me-please"),
+  /** Public URL guests reach, used in QR codes. */
+  PUBLIC_URL: z.string().default("http://localhost:5173"),
+  /** saas = our hosted multi-restaurant cloud; selfhost = a restaurant's own server. */
+  DEPLOY_MODE: z.enum(["saas", "selfhost"]).default("saas"),
+  /** Self-host only: signed licence key. */
+  LICENSE_KEY: z.string().optional(),
+  /** Base64 (SPKI DER) Ed25519 public key that licence keys are checked against. */
+  LICENSE_PUBLIC_KEY: z.string().optional(),
+  /** Allow new restaurants to sign up. */
+  ALLOW_SIGNUP: z.string().default("true").transform((v) => v === "true"),
+  /** mock = simulated payments for local testing; razorpay = real Razorpay API (use test keys). */
+  PAYMENTS_MODE: z.enum(["mock", "razorpay"]).default("mock"),
+  RAZORPAY_KEY_ID: z.string().optional(),
+  RAZORPAY_KEY_SECRET: z.string().optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+  RAZORPAY_API_BASE: z.string().default("https://api.razorpay.com/v1"),
+  /** Folder with the built web app to serve (production). */
+  WEB_DIST: z.string().optional(),
+  LOG_LEVEL: z.string().default("info"),
+});
+
+export type Config = z.infer<typeof envSchema>;
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const cfg = envSchema.parse(env);
+  if (cfg.NODE_ENV === "production" && cfg.APP_SECRET.startsWith("dev-only")) {
+    throw new Error("Set APP_SECRET to a long random value in production");
+  }
+  return cfg;
+}

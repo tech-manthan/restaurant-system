@@ -1,0 +1,78 @@
+import Fastify, { type FastifyInstance } from "fastify";
+import rateLimit from "@fastify/rate-limit";
+import fastifyStatic from "@fastify/static";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { MODULES, MODULE_KEYS } from "@rs/shared";
+import type { AppContext } from "./context";
+import { HttpError } from "./errors";
+import { adminRoutes } from "./routes/admin";
+import { authRoutes } from "./routes/auth";
+import { menuRoutes } from "./routes/menu";
+import { orderRoutes } from "./routes/orders";
+import { publicRoutes } from "./routes/public";
+import { reportRoutes } from "./routes/reports";
+import { tableRoutes } from "./routes/tables";
+import { webhookRoutes } from "./routes/webhooks";
+
+export async function buildApp(ctx: AppContext, opts: { logger?: boolean } = {}): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger: opts.logger
+      ? {
+          level: ctx.cfg.LOG_LEVEL,
+          // never log query strings: the live stream carries a token there
+          serializers: { req: (r) => ({ method: r.method, url: r.url.split("?")[0], id: r.id }) },
+        }
+      : false,
+    trustProxy: true,
+    bodyLimit: 256 * 1024,
+  });
+
+  await app.register(rateLimit, { global: false });
+
+  app.setErrorHandler((err, req, reply) => {
+    if (err instanceof HttpError) return reply.code(err.status).send({ error: err.code, message: err.message });
+    const e = err as { statusCode?: number; message?: string };
+    if (e.statusCode && e.statusCode < 500) return reply.code(e.statusCode).send({ error: "bad_request", message: e.message });
+    req.log.error(err);
+    return reply.code(500).send({ error: "server_error", message: "Something went wrong. Please try again." });
+  });
+
+  app.get("/api/health", async () => {
+    await ctx.db.query("SELECT 1");
+    return { ok: true };
+  });
+
+  app.get("/api/meta", async () => ({
+    deployMode: ctx.cfg.DEPLOY_MODE,
+    signupAllowed: ctx.cfg.ALLOW_SIGNUP,
+    paymentsMode: ctx.cfg.PAYMENTS_MODE,
+    publicUrl: ctx.cfg.PUBLIC_URL,
+    licence:
+      ctx.cfg.DEPLOY_MODE === "selfhost"
+        ? { valid: ctx.licence.valid, reason: ctx.licence.reason, licensee: ctx.licence.payload?.licensee, expiresAt: ctx.licence.payload?.expiresAt }
+        : null,
+    modules: MODULE_KEYS.map((k) => MODULES[k]),
+  }));
+
+  await authRoutes(app, ctx);
+  await adminRoutes(app, ctx);
+  await menuRoutes(app, ctx);
+  await tableRoutes(app, ctx);
+  await orderRoutes(app, ctx);
+  await reportRoutes(app, ctx);
+  await publicRoutes(app, ctx);
+  await webhookRoutes(app, ctx);
+
+  // Serve the built web app in production (single container).
+  const webDist = ctx.cfg.WEB_DIST;
+  if (webDist && existsSync(path.join(webDist, "index.html"))) {
+    await app.register(fastifyStatic, { root: path.resolve(webDist), wildcard: false });
+    app.setNotFoundHandler((req, reply) => {
+      if (req.url.startsWith("/api/")) return reply.code(404).send({ error: "not_found", message: "Not found" });
+      return reply.sendFile("index.html");
+    });
+  }
+
+  return app;
+}

@@ -1,0 +1,16 @@
+{
+  "name": "restaurant-system",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Multi-tenant restaurant system: QR menu ordering, POS, kitchen display, GST invoices, payments. SaaS or self-hosted.",
+  "scripts": {
+    "dev": "pnpm -r --parallel --filter ./apps/* dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "migrate": "pnpm --filter @rs/api migrate",
+    "seed": "pnpm --filter @rs/api seed"
+  },
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=20" }
+}
