@@ -10,6 +10,7 @@ import { getInvoice, issueInvoice } from "../services/invoices";
 import { recordCounterPayment } from "../services/payments";
 import { getOrder, loadOrders, placeOrder, publishOrder, setOrderStatus, type OrderRow } from "../services/orders";
 import { syncOrderStock } from "../services/inventory";
+import { afterCancelled } from "../services/rewards";
 import { requireModule } from "../tenant";
 import { parse } from "../validate";
 
@@ -85,6 +86,7 @@ export async function orderRoutes(app: FastifyInstance, ctx: AppContext) {
     const o = await withTx(ctx.db, async (c) => {
       const updated = await setOrderStatus(c, req.staff!.tenantId, req.params.id, status);
       await syncOrderStock(c, t, updated);
+      if (updated.status === "cancelled") await afterCancelled(c, t, updated);
       await publishOrder(ctx.bus, c, updated, "order.updated");
       return updated;
     });

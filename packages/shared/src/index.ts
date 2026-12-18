@@ -5,3 +5,4 @@ export * from "./settings";
 export * from "./orders";
 export * from "./inventory";
 export * from "./floor";
+export * from "./rewards";

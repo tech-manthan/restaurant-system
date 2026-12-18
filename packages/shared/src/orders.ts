@@ -46,6 +46,7 @@ export const placeOrderInput = z.object({
   notes: z.string().max(300).optional(),
   orderType: z.enum(["dine_in", "takeaway"]).default("dine_in"),
   items: z.array(orderLineInput).min(1).max(100),
+  couponCode: z.string().trim().max(24).optional(),
 });
 
 export type PlaceOrderInput = z.infer<typeof placeOrderInput>;

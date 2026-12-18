@@ -29,6 +29,8 @@ function guestView(o: OrderWithItems) {
     table: o.table_label,
     orderType: o.order_type,
     customerName: o.customer_name,
+    grossPaise: o.gross_paise,
+    discountPaise: o.discount_paise,
     subtotalPaise: o.subtotal_paise,
     taxPaise: o.tax_paise,
     roundOffPaise: o.round_off_paise,
@@ -81,7 +83,18 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
     const splits = has(t, "split_bills")
       ? (await listSplits(ctx.db, t.id, o.id)).map((s) => ({ id: s.id, label: s.label, amountPaise: s.amount_paise, status: s.status, items: s.items.map((i) => ({ name: i.name, qty: i.qty })) }))
       : [];
-    return { order: guestView(o), restaurant: publicTenant(t), splits };
+    let feedback: { given: boolean; reviewUrl: string | null } | null = null;
+    if (has(t, "feedback")) {
+      const f = await ctx.db.query<{ rating: number }>("SELECT rating FROM feedback WHERE order_id=$1", [o.id]);
+      const rating = f.rows[0]?.rating;
+      feedback = { given: rating != null, reviewUrl: rating != null && rating >= 4 && t.settings.feedback.reviewUrl ? t.settings.feedback.reviewUrl : null };
+    }
+    let pointsEarned: number | null = null;
+    if (has(t, "loyalty")) {
+      const p = await ctx.db.query<{ n: number | null }>("SELECT sum(points)::int AS n FROM loyalty_ledger WHERE order_id=$1 AND kind IN ('earn','reverse_earn')", [o.id]);
+      pointsEarned = p.rows[0]?.n ?? null;
+    }
+    return { order: guestView(o), restaurant: publicTenant(t), splits, feedback, pointsEarned, couponsOn: has(t, "coupons") };
   });
 
   app.get<{ Params: { token: string } }>("/api/public/orders/:token/stream", async (req, reply) => {

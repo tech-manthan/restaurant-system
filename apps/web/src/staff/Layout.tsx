@@ -37,9 +37,13 @@ export function Layout() {
         {has("tables_waiter") && link("/app/floor", "Floor")}
         {has("reservations") && can("manager", "cashier", "waiter") && link("/app/reservations", "Reservations")}
         {has("inventory") && can("manager", "cashier", "kitchen") && link("/app/inventory", "Inventory")}
+        {has("loyalty") && can("manager", "cashier", "waiter") && link("/app/guests", "Guests")}
+        {has("feedback") && can("manager") && link("/app/feedback", "Feedback")}
+        {has("staff_shifts") && link("/app/staff-time", "Staff time")}
         <div className="sep">Setup</div>
         {can("manager") && link("/app/menu", "Menu")}
         {can("manager") && link("/app/tables", "Tables & QR codes")}
+        {has("coupons") && can("manager") && link("/app/coupons", "Coupons")}
         {has("reports") && can("manager") && link("/app/reports", "Reports")}
         {can("manager") && link("/app/settings", "Settings")}
         <a href={`/r/${me.tenant.slug}`} target="_blank" rel="noreferrer">Guest menu ↗</a>

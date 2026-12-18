@@ -3,8 +3,8 @@ import type { PoolClient } from "pg";
 import type { AppContext } from "../context";
 import { withTx } from "../db";
 import { badRequest, conflict, notFound } from "../errors";
-import { has, requireModule, type Tenant } from "../tenant";
-import { issueInvoice } from "./invoices";
+import { requireModule, type Tenant } from "../tenant";
+import { afterPaid } from "./rewards";
 import { getOrder, markOrderPaid, publishOrder, type OrderRow } from "./orders";
 import type { SplitRow } from "./splits";
 
@@ -106,7 +106,7 @@ export async function captureOnlinePayment(
     } else {
       paid = await markOrderPaid(c, t.id, p.order_id, "online");
     }
-    if (paid && has(t, "invoices")) await issueInvoice(c, t, p.order_id);
+    if (paid) await afterPaid(c, t, p.order_id);
     const o = paid ?? (await c.query<OrderRow>("SELECT * FROM orders WHERE id=$1", [p.order_id])).rows[0]!;
     await publishOrder(ctx.bus, c, o, paid ? "order.paid" : "order.updated");
     return o;
@@ -161,7 +161,7 @@ export async function recordCounterPayment(ctx: AppContext, t: Tenant, orderId: 
     } else {
       paid = await markOrderPaid(c, t.id, o.id, method);
     }
-    const invoice = paid && has(t, "invoices") ? await issueInvoice(c, t, o.id) : null;
+    const invoice = paid ? await afterPaid(c, t, o.id) : null;
     const now = paid ?? (await c.query<OrderRow>("SELECT * FROM orders WHERE id=$1", [o.id])).rows[0]!;
     await publishOrder(ctx.bus, c, now, paid ? "order.paid" : "order.updated");
     return { order: now, invoice };

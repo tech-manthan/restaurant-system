@@ -4,7 +4,8 @@ import { nextCounter, type Queryable } from "../db";
 import { badRequest, conflict, notFound } from "../errors";
 import type { EventBus, OrderEvent } from "../events";
 import { randomToken } from "../security";
-import type { Tenant } from "../tenant";
+import { has, type Tenant } from "../tenant";
+import { applyCoupon } from "./rewards";
 
 export interface OrderRow {
   id: string;
@@ -25,6 +26,11 @@ export interface OrderRow {
   tax_paise: number;
   round_off_paise: number;
   total_paise: number;
+  gross_paise: number;
+  discount_paise: number;
+  coupon_id: string | null;
+  loyalty_points_used: number;
+  customer_id: string | null;
   public_token: string;
   kitchen_visible: boolean;
   created_at: string;
@@ -43,6 +49,7 @@ export interface OrderItemRow {
   taxable_paise: number;
   tax_paise: number;
   total_paise: number;
+  discount_paise: number;
   is_veg: boolean;
   notes: string | null;
 }
@@ -122,12 +129,13 @@ export async function placeOrder(
   const kitchenVisible = !opts.requirePrepay;
   const or = await c.query<OrderRow>(
     `INSERT INTO orders (tenant_id, number, table_id, table_label, source, order_type, status, payment_status, customer_name, customer_phone,
-                         notes, subtotal_paise, tax_paise, round_off_paise, total_paise, public_token, kitchen_visible, created_by)
-     VALUES ($1,$2,$3,$4,$5,$6,'placed','unpaid',$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
+                         notes, subtotal_paise, tax_paise, round_off_paise, total_paise, public_token, kitchen_visible, created_by, gross_paise)
+     VALUES ($1,$2,$3,$4,$5,$6,'placed','unpaid',$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
     [
       t.id, number, table?.id ?? null, table?.label ?? null, opts.source, input.orderType,
       input.customerName || null, input.customerPhone || null, input.notes || null,
       bill.subtotal, bill.tax, bill.roundOff, bill.total, randomToken(18), kitchenVisible, opts.userId ?? null,
+      lines.reduce((s, l) => s + l.unit * l.li.qty, 0),
     ],
   );
   const order = or.rows[0]!;
@@ -143,6 +151,11 @@ export async function placeOrder(
         lt.taxable, lt.tax, lt.total, l.m.is_veg, l.li.notes || null],
     );
     items.push(ir.rows[0]!);
+  }
+  if (input.couponCode) {
+    if (!has(t, "coupons")) throw badRequest("Coupons aren't turned on here");
+    await applyCoupon(c, t, order.id, input.couponCode, opts.source === "qr" ? "guest" : "staff");
+    return getOrder(c, t.id, order.id);
   }
   return { ...order, items, invoice_id: null };
 }

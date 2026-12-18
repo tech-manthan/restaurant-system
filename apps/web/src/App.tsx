@@ -29,6 +29,10 @@ function RequireStaff({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+import { CouponsPage } from "./staff/Coupons";
+import { CustomersPage } from "./staff/Customers";
+import { FeedbackPage } from "./staff/Feedback";
+import { StaffTimePage } from "./staff/StaffTime";
 export function App() {
   return (
     <Routes>
@@ -60,6 +64,10 @@ export function App() {
                 <Route path="floor" element={<FloorPage />} />
                 <Route path="reservations" element={<ReservationsPage />} />
                 <Route path="reports" element={<ReportsPage />} />
+                <Route path="coupons" element={<CouponsPage />} />
+                <Route path="guests" element={<CustomersPage />} />
+                <Route path="feedback" element={<FeedbackPage />} />
+                <Route path="staff-time" element={<StaffTimePage />} />
                 <Route path="settings" element={<SettingsPage />} />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />

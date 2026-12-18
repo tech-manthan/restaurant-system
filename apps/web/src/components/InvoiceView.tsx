@@ -45,13 +45,19 @@ export function InvoiceView({ invoice }: { invoice: Invoice }) {
               <td className="right num">{l.qty}</td>
               <td className="right num">{inr(l.unitPaise)}</td>
               {d.seller.gstRegistered && <td className="right num">{pct(l.rateBp)}</td>}
-              <td className="right num">{inr(l.taxablePaise)}</td>
+              <td className="right num">
+                {inr(l.taxablePaise)}
+                {(l.discountPaise ?? 0) > 0 && <div className="small muted">after {inr(l.discountPaise ?? 0)} off</div>}
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
       <table className="tot" style={{ marginTop: 10, maxWidth: 340, marginLeft: "auto" }}>
         <tbody>
+          {(d.discounts ?? []).map((x) => (
+            <tr key={x.label}><td>Less: {x.label}</td><td className="right num">−{inr(x.amountPaise)}</td></tr>
+          ))}
           <tr><td>Taxable value</td><td className="right num">{inr(d.totals.subtotalPaise)}</td></tr>
           {d.seller.gstRegistered &&
             d.summary.filter((s) => s.rateBp > 0).map((s) => (

@@ -26,6 +26,7 @@ export interface OrderItem {
   qty: number;
   addons: Addon[];
   unit_price_paise: number;
+  discount_paise?: number;
   total_paise: number;
   tax_rate_bp: number;
   is_veg: boolean;
@@ -45,6 +46,10 @@ export interface Order {
   customer_name: string | null;
   customer_phone: string | null;
   notes: string | null;
+  gross_paise?: number;
+  discount_paise?: number;
+  coupon_id?: string | null;
+  loyalty_points_used?: number;
   subtotal_paise: number;
   tax_paise: number;
   round_off_paise: number;
@@ -85,9 +90,10 @@ export interface InvoiceData {
   seller: { name: string; legalName?: string; gstin?: string; address?: string; stateCode?: string; gstRegistered: boolean };
   buyer: { name?: string | null; phone?: string | null };
   order: { id: string; number: number; table?: string | null; type: string; placedAt: string };
-  lines: { name: string; addons: string[]; qty: number; unitPaise: number; rateBp: number; taxablePaise: number; taxPaise: number; totalPaise: number }[];
+  lines: { name: string; addons: string[]; qty: number; unitPaise: number; rateBp: number; discountPaise?: number; taxablePaise: number; taxPaise: number; totalPaise: number }[];
   summary: { rateBp: number; taxablePaise: number; cgstPaise: number; sgstPaise: number }[];
-  totals: { subtotalPaise: number; cgstPaise: number; sgstPaise: number; roundOffPaise: number; totalPaise: number };
+  discounts?: { label: string; amountPaise: number }[];
+  totals: { grossPaise?: number; discountPaise?: number; subtotalPaise: number; cgstPaise: number; sgstPaise: number; roundOffPaise: number; totalPaise: number };
   payment: { status: string; method: string | null };
   footer?: string;
   pricesIncludeTax: boolean;

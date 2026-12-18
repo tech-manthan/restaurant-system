@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { Role, TenantSettings } from "@parosa/shared";
 import { api } from "../lib/api";
-import { pct, ROLE_LABEL } from "../lib/format";
+import { inr, pct, ROLE_LABEL } from "../lib/format";
 import type { ModuleInfo } from "../lib/types";
 import { useSession } from "../session";
 import { Empty, Field, Loading, Modal, useAsync } from "../components/ui";
@@ -16,7 +16,7 @@ interface TenantAdmin {
   payments: { mode: "mock" | "razorpay"; razorpayKeyId: string | null; webhookConfigured: boolean; usingPlatformKeys: boolean; webhookUrl: string };
 }
 
-type Tab = "general" | "tax" | "ordering" | "reservations" | "modules" | "payments" | "staff";
+type Tab = "general" | "tax" | "ordering" | "reservations" | "modules" | "payments" | "staff" | "guests";
 
 export function SettingsPage() {
   const { can, has, refresh } = useSession();
@@ -33,6 +33,7 @@ export function SettingsPage() {
     ["tax", "GST & invoices", true],
     ["ordering", "Ordering", true],
     ["reservations", "Bookings", has("reservations")],
+    ["guests", "Guests & staff", has("loyalty") || has("feedback") || has("whatsapp_bills") || has("staff_shifts")],
     ["modules", "Modules", true],
     ["payments", "Payments", can()],
     ["staff", "Staff", has("staff")],
@@ -49,6 +50,7 @@ export function SettingsPage() {
       {tab === "tax" && <TaxTab t={t} onSaved={reload} />}
       {tab === "ordering" && <OrderingTab t={t} onSaved={reload} />}
       {tab === "reservations" && <ReservationsTab t={t} onSaved={reload} />}
+      {tab === "guests" && <GuestsTab t={t} onSaved={reload} />}
       {tab === "modules" && <ModulesTab t={t} onSaved={reload} />}
       {tab === "payments" && <PaymentsTab t={t} onSaved={reload} />}
       {tab === "staff" && <StaffTab />}
@@ -148,6 +150,71 @@ function ReservationsTab({ t, onSaved }: { t: TenantAdmin; onSaved: () => Promis
         <Field label="Usual table time (minutes)"><input className="input" type="number" min={15} max={600} step={15} value={r.durationMin} onChange={(e) => setR({ ...r, durationMin: num(e.target.value, 15) })} /></Field>
         <Field label="How many days ahead"><input className="input" type="number" min={1} max={365} value={r.maxDaysAhead} onChange={(e) => setR({ ...r, maxDaysAhead: num(e.target.value, 1) })} /></Field>
       </div>
+      <div><button className="btn primary" disabled={busy}>Save</button></div>
+    </form>
+  );
+}
+
+function GuestsTab({ t, onSaved }: { t: TenantAdmin; onSaved: () => Promise<void> }) {
+  const { has } = useSession();
+  const [loyalty, setLoyalty] = useState(t.settings.loyalty);
+  const [feedback, setFeedback] = useState(t.settings.feedback);
+  const [whatsapp, setWhatsapp] = useState(t.settings.whatsapp);
+  const [tips, setTips] = useState(t.settings.tips);
+  const { save, busy, banner } = useSaver(onSaved);
+  const num = (v: string, min: number, max: number) => Math.min(max, Math.max(min, Math.round(Number(v) || 0)));
+  const body: Record<string, unknown> = {};
+  if (has("loyalty")) body.loyalty = loyalty;
+  if (has("feedback")) body.feedback = feedback;
+  if (has("whatsapp_bills")) body.whatsapp = whatsapp;
+  if (has("staff_shifts")) body.tips = tips;
+  const ROLES_IN_POOL = ["manager", "cashier", "kitchen", "waiter"] as const;
+  return (
+    <form className="card pad stack" style={{ maxWidth: 680 }} onSubmit={(e: FormEvent) => { e.preventDefault(); void save(() => patchSettings(body)); }}>
+      {banner}
+      {has("loyalty") && (
+        <fieldset className="stack">
+          <legend><b>Loyalty points</b></legend>
+          <div className="grid g2">
+            <Field label="Points for every ₹100 paid"><input className="input" type="number" min={0} max={1000} value={loyalty.pointsPer100} onChange={(e) => setLoyalty({ ...loyalty, pointsPer100: num(e.target.value, 0, 1000) })} /></Field>
+            <Field label="One point is worth (paise)" hint={`${loyalty.pointValuePaise} paise = ${inr(loyalty.pointValuePaise)}`}><input className="input" type="number" min={1} max={10000} value={loyalty.pointValuePaise} onChange={(e) => setLoyalty({ ...loyalty, pointValuePaise: num(e.target.value, 1, 10000) })} /></Field>
+            <Field label="Fewest points used at once"><input className="input" type="number" min={0} max={100000} value={loyalty.minRedeemPoints} onChange={(e) => setLoyalty({ ...loyalty, minRedeemPoints: num(e.target.value, 0, 100000) })} /></Field>
+            <Field label="Most of a bill points can pay (%)"><input className="input" type="number" min={0} max={100} value={loyalty.maxRedeemBp / 100} onChange={(e) => setLoyalty({ ...loyalty, maxRedeemBp: num(e.target.value, 0, 100) * 100 })} /></Field>
+          </div>
+          <div className="small muted">Guests earn points when a bill with their phone number is paid. Only staff can use points on a bill, so check it's really the guest.</div>
+        </fieldset>
+      )}
+      {has("feedback") && (
+        <Field label="Review page for happy guests" hint="Shown to guests who give 4 or 5 stars, for example your Google review link. Must start with https://">
+          <input className="input" type="url" placeholder="https://" value={feedback.reviewUrl} onChange={(e) => setFeedback({ reviewUrl: e.target.value.trim() })} />
+        </Field>
+      )}
+      {has("whatsapp_bills") && (
+        <Field label="Sending WhatsApp bills">
+          <select className="input" value={whatsapp.mode} onChange={(e) => setWhatsapp({ mode: e.target.value as "link" | "cloud" })}>
+            <option value="link">Open WhatsApp on this device with the message ready</option>
+            <option value="cloud">Send from the server (needs WhatsApp Business Cloud set up on the server)</option>
+          </select>
+        </Field>
+      )}
+      {has("staff_shifts") && (
+        <fieldset className="stack">
+          <legend><b>Tip pool</b></legend>
+          <Field label="Share tips">
+            <select className="input" value={tips.pool} onChange={(e) => setTips({ ...tips, pool: e.target.value as "hours" | "equal" })}>
+              <option value="hours">By hours worked</option>
+              <option value="equal">Equally between everyone who worked</option>
+            </select>
+          </Field>
+          <div className="row" style={{ flexWrap: "wrap" }}>
+            {ROLES_IN_POOL.map((role) => (
+              <label key={role} className="check">
+                <input type="checkbox" checked={tips.roles.includes(role)} onChange={(e) => setTips({ ...tips, roles: e.target.checked ? [...tips.roles, role] : tips.roles.filter((x) => x !== role) })} /> {ROLE_LABEL[role]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <div><button className="btn primary" disabled={busy}>Save</button></div>
     </form>
   );

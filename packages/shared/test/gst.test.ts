@@ -4,7 +4,7 @@ import { computeBill, computeLineTax } from "../src/gst";
 describe("GST", () => {
   it("adds 5% on top when prices exclude tax", () => {
     const t = computeLineTax({ unitPricePaise: 20000, qty: 2, taxRateBp: 500 }, false);
-    expect(t).toEqual({ taxable: 40000, tax: 2000, cgst: 1000, sgst: 1000, total: 42000 });
+    expect(t).toEqual({ discount: 0, taxable: 40000, tax: 2000, cgst: 1000, sgst: 1000, total: 42000 });
   });
 
   it("backs tax out of tax-inclusive prices", () => {

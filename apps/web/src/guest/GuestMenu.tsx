@@ -8,7 +8,7 @@ import { AddonPicker } from "../components/AddonPicker";
 import { Field, Loading, Modal, Veg, useAsync } from "../components/ui";
 import { recentOrders, rememberOrder, useBrand, type GuestOrderView, type PublicRestaurant } from "./types";
 import { ParosaMark } from "../components/Logo";
-import { CALL_KINDS, type CallKind } from "@parosa/shared";
+import { CALL_KINDS, couponDiscount, describeCoupon, type CallKind } from "@parosa/shared";
 
 const GUEST_CALL: Record<CallKind, string> = { waiter: "Call a waiter", bill: "Ask for the bill", water: "Ask for water" };
 
@@ -229,7 +229,22 @@ function Checkout(props: {
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState("");
+  const [coupon, setCoupon] = useState<{ code: string; description: string; kind: "percent" | "flat"; value: number; minOrderPaise: number; maxDiscountPaise: number | null } | null>(null);
+  const [codeMsg, setCodeMsg] = useState<string | null>(null);
   const online = r.modules.includes("online_payments");
+  const gross = cart.reduce((s, l) => s + unitPrice(l) * l.qty, 0);
+  const saving = coupon ? couponDiscount(coupon, gross) : 0;
+
+  async function checkCode() {
+    setCodeMsg(null);
+    setCoupon(null);
+    try {
+      setCoupon(await api(`/api/public/r/${props.slug}/coupons/check`, { auth: false, body: { code: code.trim() } }));
+    } catch (err) {
+      setCodeMsg((err as Error).message);
+    }
+  }
   const prepay = online && r.ordering.requirePrepay;
 
   async function place(e: FormEvent) {
@@ -247,6 +262,7 @@ function Checkout(props: {
           customerName: name.trim() || undefined,
           customerPhone: phone.trim() || undefined,
           notes: notes.trim() || undefined,
+          couponCode: saving > 0 ? coupon?.code : undefined,
           items: toOrderItems(cart),
         },
       });
@@ -280,11 +296,23 @@ function Checkout(props: {
           <div className="row between"><span className="muted">Item total</span><span className="num">{inr(bill.subtotal)}</span></div>
           {bill.tax > 0 && <div className="row between"><span className="muted">GST</span><span className="num">{inr(bill.tax)}</span></div>}
           {bill.roundOff !== 0 && <div className="row between"><span className="muted">Round off</span><span className="num">{inr(bill.roundOff)}</span></div>}
-          <div className="row between" style={{ fontSize: 17 }}><b>To pay</b><b className="num">{inr(bill.total)}</b></div>
+          {saving > 0 && <div className="row between"><span className="muted">Coupon {coupon!.code}</span><span className="num">about −{inr(saving)}</span></div>}
+          <div className="row between" style={{ fontSize: 17 }}><b>To pay</b><b className="num">{inr(bill.total)}{saving > 0 && "*"}</b></div>
+          {saving > 0 && <div className="muted">*Your bill will show the exact amount after the discount.</div>}
         </div>
+        {r.modules.includes("coupons") && (
+          <div className="stack" style={{ gap: 4 }}>
+            <div className="row">
+              <input className="input" aria-label="Coupon code" placeholder="Coupon code" value={code} maxLength={24} onChange={(e) => { setCode(e.target.value.toUpperCase()); setCoupon(null); setCodeMsg(null); }} style={{ maxWidth: 180 }} />
+              <button type="button" className="btn sm" disabled={!code.trim()} onClick={checkCode}>Apply</button>
+            </div>
+            {coupon && (saving > 0 ? <div className="small success">{coupon.description || describeCoupon(coupon, inr)} applied.</div> : <div className="small muted">This code needs a bill of at least {inr(coupon.minOrderPaise)}.</div>)}
+            {codeMsg && <div className="small error" role="alert">{codeMsg}</div>}
+          </div>
+        )}
         <div className="grid g2">
           <Field label="Your name"><input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="name" required={!props.tableToken} /></Field>
-          <Field label="Phone" hint="For updates on your order"><input className="input" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} pattern="[0-9+ \-]{6,16}" autoComplete="tel" required={!props.tableToken} /></Field>
+          <Field label="Phone" hint={r.modules.includes("loyalty") ? "Earn points on every visit" : "For updates on your order"}><input className="input" type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} pattern="[0-9+ \-]{6,16}" autoComplete="tel" required={!props.tableToken} /></Field>
         </div>
         <Field label="Anything the kitchen should know?"><input className="input" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} placeholder="Allergies, spice level…" /></Field>
         {error && <div className="error" role="alert">{error}</div>}

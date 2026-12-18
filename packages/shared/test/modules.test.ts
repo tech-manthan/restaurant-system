@@ -21,7 +21,7 @@ describe("modules", () => {
   });
 
   it("never enables a planned module even if switched on", () => {
-    expect(isModuleEnabled("loyalty", { loyalty: true })).toBe(false);
+    expect(isModuleEnabled("delivery_sync", { delivery_sync: true })).toBe(false);
   });
 });
 

@@ -37,9 +37,10 @@ export interface InvoiceData {
   seller: { name: string; legalName?: string; gstin?: string; address?: string; stateCode?: string; gstRegistered: boolean };
   buyer: { name?: string | null; phone?: string | null };
   order: { id: string; number: number; table?: string | null; type: string; placedAt: string };
-  lines: { name: string; addons: string[]; qty: number; unitPaise: number; rateBp: number; taxablePaise: number; taxPaise: number; totalPaise: number }[];
+  lines: { name: string; addons: string[]; qty: number; unitPaise: number; rateBp: number; discountPaise?: number; taxablePaise: number; taxPaise: number; totalPaise: number }[];
   summary: { rateBp: number; taxablePaise: number; cgstPaise: number; sgstPaise: number }[];
-  totals: { subtotalPaise: number; cgstPaise: number; sgstPaise: number; roundOffPaise: number; totalPaise: number };
+  totals: { grossPaise?: number; discountPaise?: number; subtotalPaise: number; cgstPaise: number; sgstPaise: number; roundOffPaise: number; totalPaise: number };
+  discounts?: { label: string; amountPaise: number }[];
   payment: { status: string; method: string | null };
   footer?: string;
   pricesIncludeTax: boolean;
@@ -89,12 +90,14 @@ export async function issueInvoice(c: PoolClient, t: Tenant, orderId: string): P
       qty: it.qty,
       unitPaise: it.unit_price_paise,
       rateBp: it.tax_rate_bp,
+      discountPaise: it.discount_paise,
       taxablePaise: it.taxable_paise,
       taxPaise: it.tax_paise,
       totalPaise: it.total_paise,
     })),
     summary: [...byRate.values()].sort((a, b) => a.rateBp - b.rateBp),
-    totals: { subtotalPaise: o.subtotal_paise, cgstPaise: cgst, sgstPaise: sgst, roundOffPaise: o.round_off_paise, totalPaise: o.total_paise },
+    discounts: await discountLines(c, t, o),
+    totals: { grossPaise: o.gross_paise, discountPaise: o.discount_paise, subtotalPaise: o.subtotal_paise, cgstPaise: cgst, sgstPaise: sgst, roundOffPaise: o.round_off_paise, totalPaise: o.total_paise },
     payment: { status: o.payment_status, method: o.payment_method },
     footer: s.invoice.footer,
     pricesIncludeTax: s.tax.pricesIncludeTax,
@@ -104,6 +107,19 @@ export async function issueInvoice(c: PoolClient, t: Tenant, orderId: string): P
     [t.id, o.id, seq, invoiceNo, JSON.stringify(data), o.total_paise],
   );
   return r.rows[0]!;
+}
+
+async function discountLines(c: PoolClient, t: Tenant, o: { id: string; coupon_id: string | null; loyalty_points_used: number }) {
+  const out: { label: string; amountPaise: number }[] = [];
+  if (o.coupon_id) {
+    const r = await c.query<{ code: string; discount_paise: number }>(
+      "SELECT cp.code, r.discount_paise FROM coupon_redemptions r JOIN coupons cp ON cp.id=r.coupon_id WHERE r.order_id=$1 AND r.status<>'void'",
+      [o.id],
+    );
+    if (r.rows[0]) out.push({ label: `Coupon ${r.rows[0].code}`, amountPaise: r.rows[0].discount_paise });
+  }
+  if (o.loyalty_points_used > 0) out.push({ label: `${o.loyalty_points_used} loyalty points`, amountPaise: o.loyalty_points_used * t.settings.loyalty.pointValuePaise });
+  return out;
 }
 
 export async function getInvoice(db: Queryable, tenantId: string, id: string): Promise<InvoiceRow> {

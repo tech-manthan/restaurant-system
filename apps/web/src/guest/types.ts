@@ -21,6 +21,8 @@ export interface GuestOrderView {
   table: string | null;
   orderType: "dine_in" | "takeaway";
   customerName: string | null;
+  grossPaise?: number;
+  discountPaise?: number;
   subtotalPaise: number;
   taxPaise: number;
   roundOffPaise: number;

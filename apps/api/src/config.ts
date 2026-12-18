@@ -23,6 +23,13 @@ const envSchema = z.object({
   RAZORPAY_KEY_SECRET: z.string().optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
   RAZORPAY_API_BASE: z.string().default("https://api.razorpay.com/v1"),
+  /** WhatsApp bills sent by the server (tenant setting "cloud"). mock = record only, never send. */
+  WHATSAPP_MODE: z.enum(["mock", "cloud"]).default("mock"),
+  WHATSAPP_CLOUD_TOKEN: z.string().optional(),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+  /** Approved message template with one body parameter: the bill message. */
+  WHATSAPP_TEMPLATE: z.string().default("parosa_bill"),
+  WHATSAPP_API_BASE: z.string().default("https://graph.facebook.com/v21.0"),
   /** Folder with the built web app to serve (production). */
   WEB_DIST: z.string().optional(),
   LOG_LEVEL: z.string().default("info"),

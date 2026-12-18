@@ -1,0 +1,120 @@
+import { useState, type FormEvent } from "react";
+import { api } from "../lib/api";
+import { inr } from "../lib/format";
+import type { Order } from "../lib/types";
+import { useSession } from "../session";
+import { useAsync } from "../components/ui";
+
+/** Coupon and points on an unpaid bill. */
+export function Discounts({ order, onChanged }: { order: Order; onChanged: (o: Order) => void }) {
+  const { has, can } = useSession();
+  const [code, setCode] = useState("");
+  const [points, setPoints] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const loyaltyOn = has("loyalty") && Boolean(order.customer_phone);
+  const guest = useAsync(
+    () => (loyaltyOn ? api<{ customer: { points: number; maxRedeemable: number } | null; pointValuePaise: number; minRedeemPoints: number }>(`/api/orders/${order.id}/customer`) : Promise.resolve(null)),
+    [order.id, loyaltyOn, order.total_paise],
+  );
+  const open = order.payment_status === "unpaid" && !["completed", "cancelled"].includes(order.status);
+  if (!open || (!has("coupons") && !loyaltyOn)) return null;
+
+  async function run(fn: () => Promise<Order>) {
+    setBusy(true);
+    setError(null);
+    try {
+      onChanged(await fn());
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const applyCode = (e: FormEvent) => {
+    e.preventDefault();
+    if (code.trim()) void run(() => api<Order>(`/api/orders/${order.id}/coupon`, { body: { code: code.trim() } })).then(() => setCode(""));
+  };
+  const redeem = (e: FormEvent) => {
+    e.preventDefault();
+    const n = Number(points);
+    if (Number.isInteger(n) && n > 0) void run(() => api<Order>(`/api/orders/${order.id}/loyalty`, { body: { points: n } })).then(() => setPoints(""));
+  };
+  const g = guest.data;
+
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <span className="label">Discounts</span>
+      {has("coupons") &&
+        (order.coupon_id ? (
+          <div className="row between">
+            <span className="small">Coupon applied</span>
+            <button className="btn sm" disabled={busy} onClick={() => run(() => api<Order>(`/api/orders/${order.id}/coupon`, { method: "DELETE" }))}>Remove coupon</button>
+          </div>
+        ) : (
+          <form className="row" onSubmit={applyCode}>
+            <input className="input" aria-label="Coupon code" placeholder="Coupon code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={24} style={{ maxWidth: 180 }} />
+            <button className="btn sm" disabled={busy || !code.trim()}>Apply</button>
+          </form>
+        ))}
+      {loyaltyOn && g && can("manager", "cashier") &&
+        ((order.loyalty_points_used ?? 0) > 0 ? (
+          <div className="row between">
+            <span className="small">{order.loyalty_points_used} points used ({inr((order.loyalty_points_used ?? 0) * g.pointValuePaise)} off)</span>
+            <button className="btn sm" disabled={busy} onClick={() => run(() => api<Order>(`/api/orders/${order.id}/loyalty`, { method: "DELETE" }))}>Give points back</button>
+          </div>
+        ) : g.customer && g.customer.maxRedeemable >= g.minRedeemPoints ? (
+          <form className="row" onSubmit={redeem}>
+            <span className="small">{g.customer.points} points. Up to {g.customer.maxRedeemable} can be used.</span>
+            <input className="input" aria-label="Points to use" inputMode="numeric" value={points} onChange={(e) => setPoints(e.target.value.replace(/\D/g, ""))} style={{ maxWidth: 100 }} />
+            <button className="btn sm" disabled={busy || !points}>Use points</button>
+          </form>
+        ) : (
+          <span className="small muted">{g.customer ? `${g.customer.points} points so far` : "New guest: points are added once the bill is paid"}</span>
+        ))}
+      {error && <div className="error" role="alert">{error}</div>}
+    </div>
+  );
+}
+
+/** Send the bill to the guest on WhatsApp. */
+export function WhatsAppBill({ order }: { order: Order }) {
+  const [phone, setPhone] = useState(order.customer_phone ?? "");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setMsg(null);
+    // open the tab first so the browser doesn't block it as a pop-up
+    const tab = window.open("about:blank", "_blank");
+    try {
+      const r = await api<{ mode: "link"; url: string } | { mode: "cloud"; sent: boolean }>(`/api/orders/${order.id}/whatsapp`, { body: { phone } });
+      if (r.mode === "link") {
+        if (tab) {
+          tab.opener = null;
+          tab.location.href = r.url;
+        } else window.location.href = r.url;
+        setMsg({ ok: true, text: "WhatsApp is open with the bill ready to send." });
+      } else {
+        tab?.close();
+        setMsg({ ok: true, text: "The bill was sent on WhatsApp." });
+      }
+    } catch (err) {
+      tab?.close();
+      setMsg({ ok: false, text: (err as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form className="stack" style={{ gap: 6 }} onSubmit={send}>
+      <span className="label">Bill on WhatsApp</span>
+      <div className="row">
+        <input className="input" aria-label="Guest's WhatsApp number" placeholder="Guest's WhatsApp number" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} style={{ maxWidth: 200 }} />
+        <button className="btn sm" disabled={busy || phone.replace(/\D/g, "").length < 10}>Send bill</button>
+      </div>
+      {msg && <div className={msg.ok ? "success" : "error"} role={msg.ok ? "status" : "alert"}>{msg.text}</div>}
+    </form>
+  );
+}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Feedback, GuestCoupon } from "./Extras";
 import { api, subscribe } from "../lib/api";
 import { clock, inr } from "../lib/format";
 import { Loading, Modal, Veg, useAsync } from "../components/ui";
@@ -22,7 +23,7 @@ const HEADLINE: Record<string, string> = {
 export function GuestOrder() {
   const { token = "" } = useParams();
   const [params, setParams] = useSearchParams();
-  const res = useAsync(() => api<{ order: GuestOrderView; restaurant: PublicRestaurant; splits?: GuestSplit[] }>(`/api/public/orders/${token}`, { auth: false }), [token]);
+  const res = useAsync(() => api<{ order: GuestOrderView; restaurant: PublicRestaurant; splits?: GuestSplit[]; feedback?: { given: boolean; reviewUrl: string | null } | null; pointsEarned?: number | null; couponsOn?: boolean }>(`/api/public/orders/${token}`, { auth: false }), [token]);
   const [paying, setPaying] = useState(false);
   const [mock, setMock] = useState<Checkout | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -97,6 +98,7 @@ export function GuestOrder() {
             </div>
           ))}
           <div className="stack small" style={{ gap: 2, borderTop: "1px solid var(--border)", paddingTop: 8 }}>
+            {(o.discountPaise ?? 0) > 0 && <div className="row between"><span className="muted">You saved</span><span className="num">{inr(o.discountPaise ?? 0)}</span></div>}
             {o.taxPaise > 0 && <div className="row between"><span className="muted">GST</span><span className="num">{inr(o.taxPaise)}</span></div>}
             {o.roundOffPaise !== 0 && <div className="row between"><span className="muted">Round off</span><span className="num">{inr(o.roundOffPaise)}</span></div>}
             <div className="row between" style={{ fontSize: 17 }}><b>Total</b><b className="num">{inr(o.totalPaise)}</b></div>
@@ -127,6 +129,13 @@ export function GuestOrder() {
             {canPay && splits.length === 0 && <button className="btn primary lg" disabled={paying} onClick={() => pay()}>{paying ? "Opening payment…" : `Pay ${inr(o.totalPaise)} by UPI or card`}</button>}
             {!waitingForPay && r.ordering.allowPayLater && <div className="small muted" style={{ textAlign: "center" }}>{canPay ? "Or pay at the counter." : "Please pay at the counter."}</div>}
           </div>
+        )}
+        {res.data?.couponsOn && o.paymentStatus === "unpaid" && !(o.discountPaise ?? 0) && o.status !== "cancelled" && splits.length === 0 && (
+          <GuestCoupon token={token} onApplied={() => void res.reload()} />
+        )}
+        {(res.data?.pointsEarned ?? 0) > 0 && <div className="notice">You earned {res.data!.pointsEarned} points on this visit.</div>}
+        {res.data?.feedback && o.status !== "cancelled" && (o.paymentStatus === "paid" || ["served", "completed"].includes(o.status)) && (
+          <Feedback token={token} state={res.data.feedback} onSent={() => void res.reload()} />
         )}
         {o.hasInvoice && <Link className="btn" to={`/o/${token}/invoice`}>View bill</Link>}
         <Link className="small" to={`/r/${r.slug}`} style={{ textAlign: "center" }}>Back to the menu</Link>

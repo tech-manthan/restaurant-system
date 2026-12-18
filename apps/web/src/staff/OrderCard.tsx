@@ -7,6 +7,7 @@ import type { Order } from "../lib/types";
 import { useSession } from "../session";
 import { Modal, PayBadge, StatusBadge, Veg } from "../components/ui";
 import { MoveTable, SplitBill } from "./SplitBill";
+import { Discounts, WhatsAppBill } from "./OrderExtras";
 
 const NEXT_LABEL: Partial<Record<OrderStatus, string>> = {
   accepted: "Accept",
@@ -18,7 +19,8 @@ const NEXT_LABEL: Partial<Record<OrderStatus, string>> = {
 };
 
 export function OrderDetail({ order, onClose, onChanged }: { order: Order; onClose: () => void; onChanged: (o: Order) => void }) {
-  const { has, can } = useSession();
+  const { has, can, me } = useSession();
+  const taxIncluded = me?.tenant.settings.tax.pricesIncludeTax ?? false;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -78,11 +80,17 @@ export function OrderDetail({ order, onClose, onChanged }: { order: Order; onClo
                   {i.addons.length > 0 && <div className="small muted">+ {i.addons.map((a) => a.name).join(", ")}</div>}
                   {i.notes && <div className="small muted">“{i.notes}”</div>}
                 </td>
-                <td className="right num">{inr(i.total_paise)}</td>
+                <td className="right num">{inr(i.unit_price_paise * i.qty)}</td>
               </tr>
             ))}
+            {(order.discount_paise ?? 0) > 0 && (
+              <tr>
+                <td className="muted">Discount</td>
+                <td className="right num">−{inr(order.discount_paise ?? 0)}</td>
+              </tr>
+            )}
             <tr>
-              <td className="muted">Tax</td>
+              <td className="muted">{taxIncluded ? "Tax (included)" : "Tax"}</td>
               <td className="right num">{inr(order.tax_paise)}</td>
             </tr>
             {order.round_off_paise !== 0 && (
@@ -104,6 +112,8 @@ export function OrderDetail({ order, onClose, onChanged }: { order: Order; onClo
           <MoveTable order={order} onMoved={async () => onChanged(await api<Order>(`/api/orders/${order.id}`))} />
         )}
 
+        {can("manager", "cashier", "waiter") && <Discounts order={order} onChanged={onChanged} />}
+
         {has("split_bills") && order.payment_status !== "paid" && order.status !== "cancelled" && can("manager", "cashier", "waiter") && (
           <SplitBill order={order} onPaid={async () => onChanged(await api<Order>(`/api/orders/${order.id}`))} />
         )}
@@ -118,6 +128,8 @@ export function OrderDetail({ order, onClose, onChanged }: { order: Order; onClo
             </div>
           </div>
         )}
+
+        {has("whatsapp_bills") && order.status !== "cancelled" && can("manager", "cashier", "waiter") && <WhatsAppBill order={order} />}
 
         <div className="row">
           {steps.map((s) => (

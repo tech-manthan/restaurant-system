@@ -234,3 +234,9 @@ table.data tr.click:hover td { background: var(--brand-tint); }
 .badge.res-booked { background: var(--info-soft); color: var(--info); }
 .badge.res-seated { background: var(--ok-soft); color: var(--ok); }
 .badge.res-cancelled, .badge.res-no_show { background: var(--err-soft); color: var(--err); }
+
+/* ---------- feedback ---------- */
+.star { background: none; border: 0; font-size: 26px; line-height: 1; padding: 2px; color: var(--border); cursor: pointer; }
+.star.on { color: #f5a524; }
+.stars { color: #f5a524; letter-spacing: 1px; }
+.fb-low { border-left: 3px solid var(--err); }
