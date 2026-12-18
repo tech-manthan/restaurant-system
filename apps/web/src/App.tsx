@@ -17,6 +17,7 @@ import { InventoryPage } from "./staff/Inventory";
 import { SettingsPage } from "./staff/Settings";
 import { StaffInvoicePage } from "./staff/InvoicePage";
 import { GuestMenu } from "./guest/GuestMenu";
+import { SitePage } from "./guest/Site";
 import { GuestOrder } from "./guest/GuestOrder";
 import { GuestInvoice } from "./guest/GuestInvoice";
 import { Landing } from "./Landing";
@@ -34,6 +35,8 @@ import { DeliveryPage } from "./staff/Delivery";
 import { OutletsPage } from "./staff/Outlets";
 import { InsightsPage } from "./staff/Insights";
 import { HardwarePage } from "./staff/Hardware";
+import { AccountingPage } from "./staff/Accounting";
+import { WebsitePage } from "./staff/Website";
 import { CustomersPage } from "./staff/Customers";
 import { FeedbackPage } from "./staff/Feedback";
 import { StaffTimePage } from "./staff/StaffTime";
@@ -41,6 +44,7 @@ export function App() {
   return (
     <Routes>
       {/* guest-facing pages: no staff session needed */}
+      <Route path="/s/:slug" element={<SitePage />} />
       <Route path="/r/:slug" element={<GuestMenu />} />
       <Route path="/r/:slug/t/:tableToken" element={<GuestMenu />} />
       <Route path="/o/:token" element={<GuestOrder />} />
@@ -73,6 +77,8 @@ export function App() {
                 <Route path="outlets" element={<OutletsPage />} />
                 <Route path="insights" element={<InsightsPage />} />
                 <Route path="hardware" element={<HardwarePage />} />
+                <Route path="accounting" element={<AccountingPage />} />
+                <Route path="website" element={<WebsitePage />} />
                 <Route path="guests" element={<CustomersPage />} />
                 <Route path="feedback" element={<FeedbackPage />} />
                 <Route path="staff-time" element={<StaffTimePage />} />

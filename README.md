@@ -88,6 +88,20 @@ Put the printed key in the customer's `.env` as `LICENSE_KEY`, with the vendor's
 
 Amounts are always computed on the server from the menu; the browser's prices are never trusted.
 
+## Restaurant website
+
+Turn on **Website builder** and fill in **Website**: headline, about, cover and gallery photos, opening hours, address, map, phone and social links, with three looks (classic, bold, minimal). The page lives at `/s/<restaurant-address>`, shows the live menu with prices and sold-out dishes, an "Open now" badge, and Order online / Book a table buttons when those modules are on. Every link and photo must be `https://`; text is shown as text, never as HTML. Pointing a custom domain at the page is a hosting step for later.
+
+## Tally and Zoho Books
+
+Turn on **Tally/Zoho export** and open **Accounting export** to download GST invoices for any range up to a year:
+
+- **Tally Prime** XML: one Sales voucher per invoice, debiting cash, card, UPI, Razorpay, delivery-platform or debtor ledgers and crediting sales, CGST, SGST and round off. Import it in Tally under Import > Vouchers.
+- **Zoho Books** CSV for Sales > Invoices > Import, one row per dish.
+- **GST summary** CSV: taxable value and tax by day and rate, for the B2C part of a GST return.
+
+Ledger names are set per restaurant to match its books. CSV cells that start like a formula are made safe for spreadsheets.
+
 ## Insights
 
 Turn on **AI insights** for an **Insights** page built from the restaurant's own paid orders, computed on its own server with nothing sent anywhere:

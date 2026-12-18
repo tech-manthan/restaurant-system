@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { defaultModules, enabledModules, isModuleEnabled } from "../src/modules";
+import { defaultModules, enabledModules, isModuleEnabled, MODULES } from "../src/modules";
 import { canTransition } from "../src/orders";
 import { mergeSettings, defaultSettings } from "../src/settings";
 
@@ -20,8 +20,12 @@ describe("modules", () => {
     expect(isModuleEnabled("pos", defaultModules(), ["qr_ordering", "pos"])).toBe(true);
   });
 
-  it("never enables a planned module even if switched on", () => {
-    expect(isModuleEnabled("website_builder", { website_builder: true })).toBe(false);
+  it("every module is built, and none is enabled without being switched on", () => {
+    expect(Object.values(MODULES).every((m) => m.status === "available")).toBe(true);
+    expect(isModuleEnabled("accounting_export", {})).toBe(false);
+    expect(isModuleEnabled("accounting_export", { accounting_export: true })).toBe(true);
+    // a module that needs another stays off without it
+    expect(isModuleEnabled("accounting_export", { accounting_export: true, invoices: false })).toBe(false);
   });
 });
 

@@ -256,3 +256,30 @@ table.data tr.click:hover td { background: var(--brand-tint); }
 .dish-class.plowhorse { border-top: 3px solid #b45309; }
 .dish-class.puzzle { border-top: 3px solid #1d4ed8; }
 .dish-class.dog { border-top: 3px solid #9ca3af; }
+/* restaurant website */
+.site { min-height: 100vh; background: #fff; color: #1f2937; }
+.site-wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; }
+.site-hero { background: var(--brand); color: #fff; padding: 72px 0 56px; background-size: cover; background-position: center; }
+.site-hero h1 { font-size: clamp(32px, 6vw, 56px); margin: 8px 0; color: #fff; }
+.site-headline { font-size: 20px; opacity: .92; max-width: 640px; }
+.site-logo { border-radius: 14px; background: #fff; padding: 4px; object-fit: contain; }
+.site-open { display: inline-block; padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,.35); font-size: 14px; margin-top: 8px; }
+.site-open.on { background: #15803d; }
+.site-cta { margin-top: 20px; }
+.site main { padding-top: 40px; padding-bottom: 40px; }
+.site h2 { font-size: 26px; margin-bottom: 12px; }
+.site-lead { font-size: 18px; }
+.site-cat h3 { margin: 18px 0 8px; color: var(--brand); }
+.site-menu { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.site-menu li { display: flex; gap: 12px; }
+.site-menu img { border-radius: 10px; object-fit: cover; }
+.site-gallery { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.site-gallery img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 10px; }
+.site tr.today td { font-weight: 700; }
+.site-foot { padding: 24px 20px 40px; border-top: 1px solid #e5e7eb; }
+.theme-bold .site-hero { padding: 110px 0 90px; }
+.theme-bold h2 { text-transform: uppercase; letter-spacing: .04em; }
+.theme-minimal .site-hero { background: #fff; color: #111827; border-bottom: 1px solid #e5e7eb; }
+.theme-minimal .site-hero h1 { color: #111827; }
+.theme-minimal .site-open { background: #e5e7eb; color: #111827; }
+.theme-minimal .site-open.on { background: #dcfce7; color: #166534; }

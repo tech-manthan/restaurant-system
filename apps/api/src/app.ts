@@ -20,6 +20,7 @@ import { offlineRoutes } from "./routes/offline";
 import { orgRoutes } from "./routes/org";
 import { insightRoutes } from "./routes/insights";
 import { hardwareRoutes } from "./routes/hardware";
+import { accountingRoutes } from "./routes/accounting";
 import type { RawSender } from "./hardware/printer";
 import { staffingRoutes } from "./routes/staffing";
 import { tableRoutes } from "./routes/tables";
@@ -79,6 +80,7 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean; sendRa
   await orgRoutes(app, ctx);
   await insightRoutes(app, ctx);
   await hardwareRoutes(app, ctx, opts.sendRaw);
+  await accountingRoutes(app, ctx);
   await staffingRoutes(app, ctx);
   await publicRoutes(app, ctx);
   await webhookRoutes(app, ctx);

@@ -44,6 +44,25 @@ function guestView(o: OrderWithItems) {
 export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get<{ Params: { slug: string } }>("/api/public/r/:slug", async (req) => publicTenant(await tenantBySlug(ctx, req.params.slug)));
 
+  // the restaurant's own one-page website
+  app.get<{ Params: { slug: string } }>("/api/public/r/:slug/site", async (req) => {
+    const t = await tenantBySlug(ctx, req.params.slug);
+    const w = t.settings.website;
+    if (!has(t, "website_builder") || !w.enabled) throw notFound("This restaurant doesn't have a website here");
+    const menu = w.show.menu ? await loadMenu(ctx.db, t.id, { publicOnly: true }) : { categories: [], items: [] };
+    return {
+      restaurant: publicTenant(t),
+      site: w,
+      menu: {
+        categories: (menu.categories as { id: string; name: string }[]).map((c) => ({ id: c.id, name: c.name })),
+        items: (menu.items as { id: string; category_id: string | null; name: string; description: string; price_paise: number; is_veg: boolean; is_available: boolean; image_url: string }[])
+          .map((i) => ({ id: i.id, categoryId: i.category_id, name: i.name, description: i.description, pricePaise: i.price_paise, isVeg: i.is_veg, isAvailable: i.is_available, imageUrl: /^https:\/\//.test(i.image_url) ? i.image_url : "" })),
+      },
+      canOrder: w.show.order && has(t, "qr_ordering") && t.settings.ordering.acceptingOrders,
+      canBook: w.show.reservations && has(t, "reservations") && t.settings.reservations.allowOnline,
+    };
+  });
+
   app.get<{ Params: { slug: string } }>("/api/public/r/:slug/menu", async (req) => {
     const t = await tenantBySlug(ctx, req.params.slug);
     const menu = await loadMenu(ctx.db, t.id, { publicOnly: true });
