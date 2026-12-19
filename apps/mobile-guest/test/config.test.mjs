@@ -24,3 +24,11 @@ test("the guest app asks for the camera, and only for that", () => {
   const perms = [...manifest.matchAll(/uses-permission android:name="([^"]+)"/g)].map((m) => m[1]).sort();
   assert.deepEqual(perms, flavor === "guest" ? ["android.permission.CAMERA", "android.permission.INTERNET"] : ["android.permission.INTERNET"]);
 });
+
+test("logins on the phone stay on the phone", () => {
+  const manifest = readFileSync(new URL("../android/app/src/main/AndroidManifest.xml", import.meta.url), "utf8");
+  // a backup would carry the staff login to another device
+  assert.match(manifest, /android:allowBackup="false"/);
+  assert.equal(cfg.android.webContentsDebuggingEnabled, false);
+  assert.equal(cfg.ios.webContentsDebuggingEnabled, false);
+});

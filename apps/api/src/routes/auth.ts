@@ -53,11 +53,18 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     const slug = input.slug.toLowerCase();
     const email = input.email.toLowerCase();
     // ten wrong passwords for one login in 15 minutes locks that login for a while, from any address
+    // the try is written down before the password is checked, so a burst of tries sent at the same
+    // moment all count; it is taken off again if the password is right
+    const attempt = await ctx.db.query<{ id: string }>("INSERT INTO login_failures (tenant_slug, email) VALUES ($1,$2) RETURNING id", [slug, email]);
     const fails = await ctx.db.query<{ n: number }>(
       "SELECT count(*)::int AS n FROM login_failures WHERE tenant_slug=$1 AND email=$2 AND failed_at > now() - interval '15 minutes'",
       [slug, email],
     );
-    if (fails.rows[0]!.n >= LOCK_AFTER) throw tooMany("Too many wrong tries. Please wait 15 minutes and try again.");
+    if (fails.rows[0]!.n > LOCK_AFTER) {
+      // a refused try doesn't stretch the lock, or someone could keep a login locked for ever
+      await ctx.db.query("DELETE FROM login_failures WHERE id=$1", [attempt.rows[0]!.id]);
+      throw tooMany("Too many wrong tries. Please wait 15 minutes and try again.");
+    }
     const r = await ctx.db.query<{ id: string; tenant_id: string; name: string; role: string; password_hash: string; is_active: boolean; token_version: number }>(
       `SELECT u.id, u.tenant_id, u.name, u.role, u.password_hash, u.is_active, u.token_version
          FROM users u JOIN tenants t ON t.id = u.tenant_id
@@ -68,13 +75,18 @@ export async function authRoutes(app: FastifyInstance, ctx: AppContext) {
     // same message for every failure so emails can't be probed; a missing account still costs a hash
     const good = u ? await verifyPassword(input.password, u.password_hash) : (await verifyPassword(input.password, DUMMY_HASH), false);
     if (!u || !u.is_active || !good) {
-      await ctx.db.query("INSERT INTO login_failures (tenant_slug, email) VALUES ($1,$2)", [slug, email]);
       if (Math.random() < 0.02) await ctx.db.query("DELETE FROM login_failures WHERE failed_at < now() - interval '1 day'");
       throw unauthorized("Email, password or restaurant address is wrong");
     }
     await ctx.db.query("DELETE FROM login_failures WHERE tenant_slug=$1 AND email=$2", [slug, email]);
     const token = await signStaffToken({ userId: u.id, tenantId: u.tenant_id, role: u.role as never, name: u.name, tv: u.token_version }, ctx.cfg.APP_SECRET);
     return { token, tenantSlug: input.slug.toLowerCase() };
+  });
+
+  // a lost phone or a shared till: end every login this person has, here and on other devices
+  app.post("/api/auth/sign-out-everywhere", { preHandler: requireStaff(ctx.cfg.APP_SECRET) }, async (req) => {
+    await ctx.db.query("UPDATE users SET token_version = token_version + 1 WHERE tenant_id=$1 AND id=$2", [req.staff!.tenantId, req.staff!.userId]);
+    return { ok: true };
   });
 
   app.get("/api/auth/me", { preHandler: requireStaff(ctx.cfg.APP_SECRET) }, async (req) => {

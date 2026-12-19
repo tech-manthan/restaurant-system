@@ -15,6 +15,8 @@ protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: t
 // only one copy at a time, so two windows never fight over the printer
 if (!app.requestSingleInstanceLock()) app.quit();
 
+const WEB_PREFS = { preload: path.join(here, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, spellcheck: false, devTools: !app.isPackaged };
+
 function createWindow(kiosk = false) {
   const win = new BrowserWindow({
     width: 1280,
@@ -25,17 +27,23 @@ function createWindow(kiosk = false) {
     kiosk,
     backgroundColor: "#0F766E",
     icon: path.join(here, "..", "build", "icon.png"),
-    webPreferences: { preload: path.join(here, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, spellcheck: false },
+    webPreferences: WEB_PREFS,
   });
   win.loadURL(`${ORIGIN}/${kiosk ? "kitchen" : "app"}`);
   // the app stays on its own pages; https links open in the browser, anything else is dropped
-  win.webContents.on("will-navigate", (e, url) => {
+  const guard = (e, url) => {
     if (url.startsWith(`${ORIGIN}/`)) return;
     e.preventDefault();
     if (isExternalAllowed(url)) void shell.openExternal(url);
+  };
+  win.webContents.on("will-navigate", guard);
+  win.webContents.on("will-redirect", guard);
+  win.webContents.on("will-frame-navigate", (e) => {
+    if (!e.isMainFrame && !e.url.startsWith(`${ORIGIN}/`)) e.preventDefault();
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith(`${ORIGIN}/`)) return { action: "allow" };
+    // a new window of the app gets exactly the same locked-down settings
+    if (url.startsWith(`${ORIGIN}/`)) return { action: "allow", overrideBrowserWindowOptions: { webPreferences: WEB_PREFS } };
     if (isExternalAllowed(url)) void shell.openExternal(url);
     return { action: "deny" };
   });
@@ -54,6 +62,9 @@ app.whenReady().then(() => {
   });
   // no camera, microphone, location or notifications for the staff app
   session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
+  session.defaultSession.setPermissionCheckHandler(() => false);
+  // and no attaching webviews, whatever a page tries
+  app.on("web-contents-created", (_e, wc) => wc.on("will-attach-webview", (ev) => ev.preventDefault()));
 
   ipcMain.handle("parosa:print", async (e, { host, port, base64 }) => {
     if (!e.senderFrame?.url.startsWith(`${ORIGIN}/`)) throw new Error("Not allowed");
@@ -79,7 +90,8 @@ app.whenReady().then(() => {
   ]));
   const first = createWindow(process.argv.includes("--kitchen"));
   // PAROSA_SMOKE=<file.png>: load, save a picture of the window and quit (used to check a build)
-  if (process.env.PAROSA_SMOKE) {
+  // never in a packaged app: that would let anyone who can set an environment variable run code in it
+  if (!app.isPackaged && process.env.PAROSA_SMOKE) {
     first.webContents.once("did-finish-load", () => setTimeout(async () => {
       const { writeFileSync } = await import("node:fs");
       if (process.env.PAROSA_SMOKE_EVAL) {

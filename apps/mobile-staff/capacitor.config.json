@@ -2,6 +2,15 @@
   "appId": "in.parosa.staff",
   "appName": "Parosa Staff",
   "webDir": "../web/dist-staff",
-  "android": { "allowMixedContent": false },
-  "server": { "androidScheme": "https", "cleartext": true }
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "ios": {
+    "webContentsDebuggingEnabled": false
+  }
 }

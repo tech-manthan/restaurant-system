@@ -1,3 +1,4 @@
+import { trustProxySetting } from "./config";
 import Fastify, { type FastifyInstance } from "fastify";
 import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
@@ -54,7 +55,7 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean; sendRa
           serializers: { req: (r) => ({ method: r.method, url: r.url.split("?")[0], id: r.id }) },
         }
       : false,
-    trustProxy: true,
+    trustProxy: trustProxySetting(ctx.cfg.TRUST_PROXY),
     bodyLimit: 256 * 1024,
   });
 

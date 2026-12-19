@@ -112,6 +112,8 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext) {
     const t = await tenantById(ctx, req.staff!.tenantId);
     requireModule(t, "staff");
     if (input.role === "owner" && req.staff!.role !== "owner") throw forbidden("Only an owner can add another owner");
+    // a manager adds the people who work under them; managers are the owner's to add
+    if (input.role === "manager" && req.staff!.role !== "owner") throw forbidden("Only the owner can add a manager");
     try {
       const r = await ctx.db.query(
         "INSERT INTO users (tenant_id, email, name, password_hash, role) VALUES ($1,$2,$3,$4,$5) RETURNING id, email, name, role, is_active",
@@ -140,6 +142,9 @@ export async function adminRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!target.rows[0]) throw notFound("Staff member not found");
     const touchesOwner = target.rows[0].role === "owner" || input.role === "owner";
     if (touchesOwner && req.staff!.role !== "owner") throw forbidden("Only an owner can change an owner account");
+    // one manager can't reset another's password and work under their name
+    const touchesManager = (target.rows[0].role === "manager" && req.params.id !== req.staff!.userId) || (input.role === "manager" && target.rows[0].role !== "manager");
+    if (touchesManager && req.staff!.role !== "owner") throw forbidden("Only the owner can change a manager's account");
     if (req.params.id === req.staff!.userId && (input.isActive === false || (input.role && input.role !== req.staff!.role))) {
       throw conflict("You can't switch off or change the role of your own account");
     }

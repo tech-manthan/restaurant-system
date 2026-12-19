@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useSession } from "../session";
+import { api } from "../lib/api";
 import { ROLE_LABEL } from "../lib/format";
 import { ParosaMark } from "../components/Logo";
 import { OfflineBar } from "../components/OfflineBar";
@@ -61,6 +62,12 @@ export function Layout() {
           <div>{ROLE_LABEL[me.user.role]}</div>
           <button className="btn sm" style={{ marginTop: 8, background: "var(--dark-2)", color: "#fff", borderColor: "var(--dark-3)" }} onClick={() => { signOut(); nav("/login"); }}>
             Sign out
+          </button>
+          <button className="btn sm ghost" style={{ marginTop: 4, color: "#fff" }} onClick={() => {
+            if (!confirm("Sign out of Parosa on every device you use, including this one?")) return;
+            void api("/api/auth/sign-out-everywhere", { body: {} }).catch(() => undefined).finally(() => { signOut(); nav("/login"); });
+          }}>
+            Sign out everywhere
           </button>
         </div>
       </nav>

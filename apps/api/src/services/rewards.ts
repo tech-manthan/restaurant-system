@@ -13,6 +13,7 @@ import type { Pool, PoolClient } from "pg";
 import { badRequest, conflict, notFound, tooMany } from "../errors";
 import type { CodeSender } from "../messaging";
 import { has, requireModule, type Tenant } from "../tenant";
+import { withTx } from "../db";
 import { issueInvoice, type InvoiceRow } from "./invoices";
 import type { OrderRow } from "./orders";
 
@@ -285,7 +286,7 @@ export const CODES_PER_PHONE = 3;
 export const CODES_PER_TENANT_HOUR = 60;
 
 function codeHash(secret: string, tenantId: string, phone: string, code: string): Buffer {
-  return createHmac("sha256", secret).update(`${tenantId}:${phone}:${code}`).digest();
+  return createHmac("sha256", `loyalty-code:${secret}`).update(`${tenantId}:${phone}:${code}`).digest();
 }
 
 /** Text a fresh six-digit code to a guest's number. */
@@ -293,22 +294,31 @@ export async function sendLoyaltyCode(db: Pool, t: Tenant, rawPhone: string, sec
   requireModule(t, "loyalty");
   const phone = normalizePhone(rawPhone);
   if (phone.length < 10 || phone.length > 15) throw badRequest("That phone number doesn't look right");
-  const recent = await db.query<{ phone_n: number; tenant_n: number }>(
-    `SELECT count(*) FILTER (WHERE phone=$2 AND created_at > now() - interval '15 minutes')::int AS phone_n,
-            count(*) FILTER (WHERE created_at > now() - interval '1 hour')::int AS tenant_n
-       FROM loyalty_codes WHERE tenant_id=$1 AND created_at > now() - interval '1 hour'`,
-    [t.id, phone],
-  );
-  if (recent.rows[0]!.phone_n >= CODES_PER_PHONE) throw tooMany("Too many codes for this number. Try again in 15 minutes.");
-  if (recent.rows[0]!.tenant_n >= CODES_PER_TENANT_HOUR) throw tooMany("Too many codes sent in the last hour. Try again later.");
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  // count and save under one lock, so requests sent at the same moment can't get past the limits
+  const id = await withTx(db, async (c) => {
+    await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`loyalty-code:${t.id}`]);
+    const recent = await c.query<{ phone_n: number; tenant_n: number }>(
+      `SELECT count(*) FILTER (WHERE phone=$2 AND created_at > now() - interval '15 minutes')::int AS phone_n,
+              count(*)::int AS tenant_n
+         FROM loyalty_codes WHERE tenant_id=$1 AND created_at > now() - interval '1 hour'`,
+      [t.id, phone],
+    );
+    if (recent.rows[0]!.phone_n >= CODES_PER_PHONE) throw tooMany("Too many codes for this number. Try again in 15 minutes.");
+    if (recent.rows[0]!.tenant_n >= CODES_PER_TENANT_HOUR) throw tooMany("Too many codes sent in the last hour. Try again later.");
+    // only one live code per number: a new one replaces the old
+    await c.query("UPDATE loyalty_codes SET used_at=now() WHERE tenant_id=$1 AND phone=$2 AND used_at IS NULL", [t.id, phone]);
+    const r = await c.query<{ id: string }>(
+      "INSERT INTO loyalty_codes (tenant_id, phone, code_hash, expires_at) VALUES ($1,$2,$3, now() + make_interval(mins => $4)) RETURNING id",
+      [t.id, phone, codeHash(secret, t.id, phone, code).toString("hex"), CODE_MINUTES],
+    );
+    return r.rows[0]!.id;
+  });
   const sent = await send(phone, code, t.name);
-  if (!sent.ok) throw conflict(sent.error ?? "The code wasn't sent");
-  // only one live code per number: a new one replaces the old
-  await db.query("UPDATE loyalty_codes SET used_at=now() WHERE tenant_id=$1 AND phone=$2 AND used_at IS NULL", [t.id, phone]);
-  await db.query("INSERT INTO loyalty_codes (tenant_id, phone, code_hash, expires_at) VALUES ($1,$2,$3, now() + make_interval(mins => $4))", [
-    t.id, phone, codeHash(secret, t.id, phone, code).toString("hex"), CODE_MINUTES,
-  ]);
+  if (!sent.ok) {
+    await db.query("UPDATE loyalty_codes SET used_at=now() WHERE id=$1", [id]);
+    throw conflict(sent.error ?? "The code wasn't sent");
+  }
   return sent.devCode ? { devCode: sent.devCode } : {};
 }
 

@@ -194,6 +194,7 @@ The full findings report is in [SECURITY.md](SECURITY.md).
 - Guests only see their own order, through an unguessable link. Public lookups, login, signup, guest ordering and payment endpoints are rate limited.
 - Loyalty points can only be used with a one-time code texted to the guest's phone (`OTP_MODE`). Points earned on a number nobody has checked wait until the guest checks it.
 - Each time a till is online it gets a signed offline pass. Offline bills must fall inside the time their pass was current, keep the device's bill numbers in order and arrive within a few hours; any that don't wait for a manager under **Offline bills**.
+- Set `TRUST_PROXY` only when Parosa sits behind a reverse proxy or load balancer, to its hop count or addresses, so visitors can't fake their address to get past rate limits.
 - Picture links must be https. Pages carry a strict content security policy and can't be framed.
 - Self-host images bake in the licence public key with `--build-arg LICENSE_PUBLIC_KEY=...`, and the licence is checked again every hour.
 - Network printing to the LAN is off unless `LAN_PRINTING=true`, and only private addresses on ports 9100–9109 are allowed.

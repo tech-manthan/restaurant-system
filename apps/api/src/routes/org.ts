@@ -136,7 +136,8 @@ export async function orgRoutes(app: FastifyInstance, ctx: AppContext) {
       const u = await c.query("UPDATE tenants SET org_id=$2 WHERE id=$1 AND org_id IS NULL", [t.id, jc.org_id]);
       if (!u.rowCount) throw conflict("This restaurant is already in a group");
       await c.query("UPDATE org_join_codes SET used_at=now(), used_by_tenant=$2 WHERE id=$1", [jc.id, t.id]);
-      await c.query("INSERT INTO org_admins (org_id, user_id, tenant_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [jc.org_id, req.staff!.userId, t.id]);
+      // joining hands the restaurant to the group's owners. The joining owner does not become an
+      // owner of the group: that would show them every other outlet's sales and let them remove outlets.
       // the group's owners get an owner login here too, so they can switch in
       const admins = await c.query<{ email: string; name: string; password_hash: string }>(
         `SELECT DISTINCT ON (u.email) u.email, u.name, u.password_hash FROM org_admins a JOIN users u ON u.id=a.user_id
@@ -163,6 +164,21 @@ export async function orgRoutes(app: FastifyInstance, ctx: AppContext) {
     await withTx(ctx.db, async (c) => {
       await c.query("DELETE FROM org_admins WHERE org_id=$1 AND tenant_id=$2", [g.orgId, req.params.id]);
       await c.query("UPDATE tenants SET org_id=NULL WHERE id=$1", [req.params.id]);
+    });
+    return { ok: true };
+  });
+
+  // the joined restaurant's own owner takes it back out of the group: the group's owner logins here are switched off
+  app.post("/api/org/leave", { preHandler: owners }, async (req) => {
+    const { t, orgId } = await current(req);
+    if (!orgId) throw notFound("This restaurant isn't part of a group");
+    const admin = await ctx.db.query("SELECT 1 FROM org_admins WHERE org_id=$1 AND user_id=$2 AND tenant_id=$3", [orgId, req.staff!.userId, t.id]);
+    if (admin.rowCount) throw conflict("The group's owner removes outlets from the Outlets page");
+    await withTx(ctx.db, async (c) => {
+      const copies = await c.query<{ user_id: string }>("DELETE FROM org_admins WHERE org_id=$1 AND tenant_id=$2 RETURNING user_id", [orgId, t.id]);
+      const ids = copies.rows.map((r) => r.user_id).filter((id) => id !== req.staff!.userId);
+      if (ids.length) await c.query("UPDATE users SET is_active=false, token_version=token_version+1 WHERE tenant_id=$1 AND id = ANY($2::uuid[])", [t.id, ids]);
+      await c.query("UPDATE tenants SET org_id=NULL WHERE id=$1", [t.id]);
     });
     return { ok: true };
   });

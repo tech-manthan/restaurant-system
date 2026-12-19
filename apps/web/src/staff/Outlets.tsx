@@ -22,7 +22,18 @@ export function OutletsPage() {
   const [tab, setTab] = useState<Tab>("overview");
   if (!res.data) return <Loading error={res.error} />;
   if (!res.data.org) return <StartGroup onDone={res.reload} />;
-  if (!res.data.org.isAdmin) return <Empty>This restaurant is part of {res.data.org.name}. Only the group's owner can see all outlets.</Empty>;
+  if (!res.data.org.isAdmin)
+    return (
+      <div className="stack">
+        <Empty>This restaurant is part of {res.data.org.name}. Only the group's owner can see all outlets.</Empty>
+        <div>
+          <button className="btn danger" onClick={() => {
+            if (!confirm(`Take this restaurant out of ${res.data!.org!.name}? The group's owners will no longer be able to sign in here.`)) return;
+            void api("/api/org/leave", { body: {} }).then(() => res.reload(), (e: Error) => alert(e.message));
+          }}>Leave the group</button>
+        </div>
+      </div>
+    );
   const org = res.data.org;
   return (
     <div className="stack">

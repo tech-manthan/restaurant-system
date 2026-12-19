@@ -51,6 +51,13 @@ const envSchema = z.object({
   LAN_PRINTING: z.enum(["true", "false"]).optional(),
   /** Origins of the Parosa phone and desktop apps, allowed to call the API from another origin. */
   APP_ORIGINS: z.string().default("capacitor://localhost,https://localhost,app://parosa"),
+  /**
+   * Which proxies may tell us a visitor's real address (X-Forwarded-For). false = none: use the
+   * connection's own address. Behind a load balancer, give its hop count ("1") or its addresses
+   * ("10.0.0.0/8,loopback"). Trusting everyone would let any visitor pick a fake address and slip
+   * past every rate limit.
+   */
+  TRUST_PROXY: z.string().default("false"),
   /** Folder with the built web app to serve (production). */
   WEB_DIST: z.string().optional(),
   LOG_LEVEL: z.string().default("info"),
@@ -63,6 +70,7 @@ const KNOWN_SECRETS = new Set(["replace-with-a-long-random-secret", "test-secret
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const cfg = envSchema.parse(env);
+  trustProxySetting(cfg.TRUST_PROXY);
   if (cfg.NODE_ENV === "production") {
     if (cfg.APP_SECRET.startsWith("dev-only") || KNOWN_SECRETS.has(cfg.APP_SECRET) || cfg.APP_SECRET.length < 32) {
       throw new Error("Set APP_SECRET to a long random value (32 characters or more) in production, for example: openssl rand -base64 48");
@@ -73,4 +81,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     }
   }
   return cfg;
+}
+
+/** TRUST_PROXY as Fastify takes it. "true" (trust anyone) is refused. */
+export function trustProxySetting(v: string): boolean | string[] | ((addr: string, hop: number) => boolean) {
+  const s = v.trim();
+  if (s === "" || s === "false") return false;
+  if (s === "true") throw new Error("TRUST_PROXY=true lets anyone fake their address. Give the proxy's hop count, like 1, or its addresses.");
+  if (/^\d{1,2}$/.test(s)) {
+    const hops = Number(s);
+    return (_addr: string, hop: number) => hop < hops;
+  }
+  return s.split(",").map((x) => x.trim()).filter(Boolean);
 }

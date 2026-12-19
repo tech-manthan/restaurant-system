@@ -1,10 +1,10 @@
 import type { FastifyInstance } from "fastify";
-import { attendanceEditInput, shareTips, shiftInput, tipInput } from "@parosa/shared";
+import { attendanceEditInput, formatINR, shareTips, shiftInput, tipInput } from "@parosa/shared";
 import { z } from "zod";
 import { requireStaff } from "../auth";
 import { tenantById, type AppContext } from "../context";
-import { withTx } from "../db";
-import { badRequest, conflict, notFound } from "../errors";
+import { withTx, type Queryable } from "../db";
+import { badRequest, conflict, forbidden, notFound } from "../errors";
 import { requireModule, type Tenant } from "../tenant";
 import { parse } from "../validate";
 
@@ -174,9 +174,14 @@ export async function staffingRoutes(app: FastifyInstance, ctx: AppContext) {
   app.post("/api/tips", { preHandler: cashiers }, async (req, reply) => {
     const v = parse(tipInput, req.body);
     const t = await staffTenant(req.staff!.tenantId);
+    // a made-up tip is paid out of the till at payout time, so big ones are a manager's call
+    if (req.staff!.role === "cashier" && v.amountPaise > t.settings.tips.cashierMaxPaise) {
+      throw forbidden(`Tips over ${formatINR(t.settings.tips.cashierMaxPaise)} need a manager to record them`);
+    }
     if (v.orderId) {
-      const o = await ctx.db.query("SELECT 1 FROM orders WHERE tenant_id=$1 AND id=$2", [t.id, v.orderId]);
+      const o = await ctx.db.query<{ total_paise: number; status: string }>("SELECT total_paise, status FROM orders WHERE tenant_id=$1 AND id=$2", [t.id, v.orderId]);
       if (!o.rowCount) throw badRequest("That order wasn't found");
+      if (o.rows[0]!.status === "cancelled") throw badRequest("That order was cancelled");
     }
     const r = await ctx.db.query(
       `INSERT INTO tips (tenant_id, order_id, amount_paise, method, note, recorded_by) VALUES ($1,$2,$3,$4,$5,$6)
@@ -187,9 +192,9 @@ export async function staffingRoutes(app: FastifyInstance, ctx: AppContext) {
     return r.rows[0];
   });
 
-  const tipSummary = async (t: Tenant, from: string, to: string) => {
-    const tips = await ctx.db.query<{ total: number; count: number }>(
-      `SELECT coalesce(sum(amount_paise),0)::int AS total, count(*)::int AS count FROM tips
+  const tipSummary = async (t: Tenant, from: string, to: string, db: Queryable = ctx.db) => {
+    const tips = await db.query<{ total: number; count: number }>(
+      `SELECT coalesce(sum(amount_paise),0)::float8 AS total, count(*)::int AS count FROM tips
         WHERE tenant_id=$1 AND payout_id IS NULL AND created_at >= $2 AND created_at < $3`,
       [t.id, from, to],
     );
@@ -218,9 +223,9 @@ export async function staffingRoutes(app: FastifyInstance, ctx: AppContext) {
     const q = parse(range, req.body);
     const t = await staffTenant(req.staff!.tenantId);
     return withTx(ctx.db, async (c) => {
-      // lock the tips first so two payouts can't share the same money
-      await c.query("SELECT id FROM tips WHERE tenant_id=$1 AND payout_id IS NULL AND created_at >= $2 AND created_at < $3 FOR UPDATE", [t.id, q.from, q.to]);
-      const s = await tipSummary(t, q.from, q.to);
+      // hold new tips back for the moment this takes, so the total shared is exactly the tips marked paid
+      await c.query("LOCK TABLE tips IN SHARE ROW EXCLUSIVE MODE");
+      const s = await tipSummary(t, q.from, q.to, c);
       if (s.totalPaise <= 0) throw conflict("There are no tips to share in this period");
       if (!s.shares.length) throw conflict("Nobody in the tip pool clocked in during this period");
       const p = await c.query<{ id: string }>(

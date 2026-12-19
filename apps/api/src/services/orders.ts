@@ -83,6 +83,9 @@ export function toEvent(o: OrderRow, type: OrderEvent["type"]): OrderEvent {
   };
 }
 
+/** ₹1 crore: well past any real restaurant bill, and well inside the database's number range. */
+export const ORDER_MAX_PAISE = 1_000_000_000;
+
 export async function placeOrder(
   c: PoolClient,
   t: Tenant,
@@ -115,7 +118,8 @@ export async function placeOrder(
     const m = byId.get(li.menuItemId);
     if (!m) throw badRequest("An item in your order is no longer on the menu");
     if (!opts.allowUnavailable && (!m.is_available || m.category_active === false)) throw conflict(`${m.name} is not available right now`);
-    const addons = li.addonIds.map((aid) => {
+    // each add-on counts once, however many times it is sent
+    const addons = [...new Set(li.addonIds)].map((aid) => {
       const a = m.addons.find((x) => x.id === aid);
       if (!a) throw badRequest(`Unknown add-on for ${m.name}`);
       return a;
@@ -128,6 +132,9 @@ export async function placeOrder(
     lines.map((l) => ({ unitPricePaise: l.unit, qty: l.li.qty, taxRateBp: l.rate })),
     { pricesIncludeTax: t.settings.tax.pricesIncludeTax, gstRegistered: t.settings.tax.gstRegistered, roundToRupee: t.settings.tax.roundToRupee },
   );
+
+  // one bill can't be big enough to break the day's totals
+  if (bill.total > ORDER_MAX_PAISE) throw badRequest("This order is too large for one bill. Split it into smaller orders.");
 
   const number = await nextCounter(c, t.id, "order");
   const kitchenVisible = !opts.requirePrepay;

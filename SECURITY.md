@@ -56,6 +56,52 @@ The first review left three risks open. All three were then fixed, and each fix 
 - An offline bill can still be dated anywhere inside the time the device was offline, normally under 24 hours, because a till with no internet has nothing else to go by. Bills outside that window, or synced late, go to a manager.
 - `--offline` licences, for restaurants with no internet, never check in, so they keep the old limits.
 
+## Round two: a deeper attack, December 19, 2026
+
+The second review went after Parosa the way a skilled attacker would, still only against a local copy. It tried:
+
+- chained attacks from a low role toward the owner;
+- requests fired at the same instant to beat limits and double-spend;
+- abuse of business rules;
+- token tricks and mass assignment;
+- SSRF and denial of service;
+- the offline and delivery paths;
+- the desktop and phone apps;
+- the Docker setup.
+
+Every finding below has its test in `apps/api/test/security.round2.test.ts`, `apps/desktop/test/hardening.test.mjs` or the phone apps' `test/config.test.mjs`.
+
+| # | What was found | How bad | What fixed it |
+|---|---|---|---|
+| S1 | Parosa trusted every `X-Forwarded-For` header. Anyone could send a made-up address with each request and slip past every per-address limit: logins, QR and guest link lookups, coupon checks and codes. | High | `TRUST_PROXY` now defaults to off, so the connection's own address counts. Behind a load balancer you name its hop count or addresses. `TRUST_PROXY=true` (trust anyone) is refused at startup. |
+| S2 | An owner whose restaurant joined a group with a code became an owner of the whole group. They could see every other outlet's sales, push menus to them, make join codes and remove outlets. | High | Joining now hands the restaurant to the group's owners without making the joining owner a group owner. That owner can also take the restaurant back out (**Leave the group**), which switches off the group's logins there. |
+| S3 | A cashier could record any tip up to ₹1 lakh, and the tip payout then shares that money out of the till. | Medium | Tips over a limit (₹2,000 by default, in settings) need a manager. Tips on cancelled orders are refused. A payout now holds new tips back while it runs, so it can't mark tips paid that it didn't count. |
+| S4 | Requests sent at the same moment got past two limits: 40 login tries at once all counted as tries before the 10-try lock, and a burst of loyalty code requests sent more texts than the 3 allowed. | Medium | Each login try is written down before the password is checked, so a burst counts in full. A refused try doesn't stretch the lock, or someone could keep a login locked forever. Code sending counts and saves under one database lock. |
+| S5 | One manager could reset another manager's password and work under their name, and could add new managers. | Medium | Managers look after waiters, cashiers and kitchen staff. Adding or changing managers is the owner's. |
+| S6 | One bill could be big enough (₹1 crore or more) that the day's report totals ran past the database's 32-bit number range and the reports stopped working. A large chain over a quarter would have hit the same limit. Add-ons sent twice were charged twice. | Medium | Bills are capped at ₹1 crore. Report totals are added up in 64-bit, and a report covers at most a year. Each add-on counts once. |
+| S7 | Live order screens stay open, so one address could open thousands and hold the server's connections. | Medium | One address may hold 30 live screens at once. |
+| S8 | The desktop app could be started as a plain Node.js runtime, or with Node options and a debugger attached. That would let another program use the signed Parosa app to run its own code. Dev tools were on in release builds. A build-check setting could run code in a packaged app. New windows, redirects and frames weren't held to the same rules as the main window. | Medium | Electron fuses switch off run-as-Node, `NODE_OPTIONS` and the inspector, check the app's files and load them only from the packaged archive. Dev tools are off in packaged builds, and the build check works only unpackaged. Every window gets the same locked-down settings. Redirects, frames, webviews and permission checks are all refused. |
+| S9 | Android backups (`allowBackup`) would copy the staff app's login to another device. | Medium | Backups are off in both phone apps. WebView debugging is off by setting, not only by default. |
+| S10 | A stolen login stayed good until it expired, up to 12 hours. | Low | **Sign out everywhere** ends every login a person has. |
+| S11 | The Docker app container could write to its own files and gain extra privileges. | Low | The container now runs read-only, with no Linux capabilities and `no-new-privileges`. It still runs as the unprivileged `node` user. |
+
+### Attacks that held
+
+- **Token tricks:** `alg: none`, a token signed with the development default secret, a live-stream ticket or offline pass used as a login, and a 100 KB token were all refused.
+- **Races:** 10 cash payments fired at one bill took exactly one, with one invoice. 8 orders racing for a one-use coupon got it once. 6 payments of one split part took one. Offline bills and delivery orders sent twice at once made one order.
+- **Business rules:** zero, negative and part quantities were refused, as were prices, totals and a "paid" status sent by the client. A coupon can't take a bill below zero, and discounts are locked once payment or a split starts.
+- **Mass assignment:** extra fields (plan, status, tenant id, token version, ids) on the restaurant, staff and menu writes were dropped.
+- **Denial of service:** deeply nested JSON was refused, bodies are capped at 256 KB, lists in requests have limits, and no regular expression has nested repeats that could be made to run for ever.
+- **SSRF:** the server never fetches a link a user typed. Pictures and website links are only shown in the browser. The only outbound calls go to addresses set in the server's own settings (Razorpay, WhatsApp, text gateway, delivery platforms, licence server), and to network printers on private addresses at ports 9100 to 9109, which is off on the cloud by default.
+- **Webhooks:** Swiggy and Zomato webhooks are checked with a timing-safe signature and a 5-minute window, and a platform order only ever makes one Parosa order. Razorpay callbacks were covered in the first review.
+- **Desktop and phone apps:** the desktop preload exposes only printing and the version number. The print handler checks that the call came from the app's own page and allows only private printer addresses. The `app://` file handler can't be walked out of its folder. The staff phone app speaks plain http only to a server on a private network address, and the guest app only https.
+- **Dependencies:** `pnpm audit` found no known holes.
+
+### What couldn't be tested here
+
+- **Docker image:** the full image couldn't be built in this cloud machine (its network blocks the package download), so the container settings were checked by reading them.
+- **Phone apps:** the Android and iOS apps need an Android SDK and a Mac to build and test on a device.
+
 ## Reporting a problem
 
 Please don't open a public issue for a security problem. Email the maintainer privately with the steps to reproduce it, and allow time for a fix before telling anyone else.

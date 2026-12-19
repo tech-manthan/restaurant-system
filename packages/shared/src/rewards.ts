@@ -124,6 +124,8 @@ export const tipsSettingsSchema = z.object({
   /** hours: share tips by hours clocked in; equal: same share for everyone who worked. */
   pool: z.enum(["hours", "equal"]).default("hours"),
   roles: z.array(z.enum(["manager", "cashier", "kitchen", "waiter"])).default(["cashier", "kitchen", "waiter"]),
+  /** The largest tip a cashier can record alone; a manager records bigger ones. */
+  cashierMaxPaise: z.number().int().min(0).max(10_000_000).default(200_000),
 });
 
 export const shiftInput = z
