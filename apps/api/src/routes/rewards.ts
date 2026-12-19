@@ -15,8 +15,8 @@ import { requireStaff } from "../auth";
 import { tenantById, tenantBySlug, type AppContext } from "../context";
 import { withTx } from "../db";
 import { badRequest, conflict, notFound } from "../errors";
-import { sendWhatsAppTemplate } from "../messaging";
-import { applyCoupon, customerForOrder, lockOrder, redeemPoints, releasePoints, removeCoupon, type CouponRow, type CustomerRow } from "../services/rewards";
+import { makeCodeSender, sendWhatsAppTemplate, type CodeSender } from "../messaging";
+import { applyCoupon, checkLoyaltyCode, consumeCode, customerForOrder, lockOrder, redeemPoints, releasePoints, removeCoupon, sendLoyaltyCode, type CouponRow, type CustomerRow } from "../services/rewards";
 import { getOrder, getOrderByToken, publishOrder } from "../services/orders";
 import { has, requireModule } from "../tenant";
 import { parse, parsePatch } from "../validate";
@@ -46,8 +46,10 @@ const COUPON_COLS: Record<string, string> = {
   perGuestLimit: "per_guest_limit", guestCanApply: "guest_can_apply", isActive: "is_active",
 };
 
-export async function rewardRoutes(app: FastifyInstance, ctx: AppContext, fetchFn?: typeof fetch) {
+export async function rewardRoutes(app: FastifyInstance, ctx: AppContext, fetchFn?: typeof fetch, sendCode?: CodeSender) {
   const S = ctx.cfg.APP_SECRET;
+  const send = sendCode ?? makeCodeSender(ctx.cfg, fetchFn);
+  const codeBody = z.object({ code: z.string().trim().min(1).max(10) });
   const managers = requireStaff(S, ["manager"]);
   const till = requireStaff(S, ["manager", "cashier", "waiter"]);
   const cashiers = requireStaff(S, ["manager", "cashier"]);
@@ -156,11 +158,46 @@ export async function rewardRoutes(app: FastifyInstance, ctx: AppContext, fetchF
     return { customer: await customerForOrder(ctx.db, t, o), pointValuePaise: t.settings.loyalty.pointValuePaise, minRedeemPoints: t.settings.loyalty.minRedeemPoints };
   });
 
-  app.post<{ Params: { id: string } }>("/api/orders/:id/loyalty", { preHandler: cashiers }, async (req) => {
-    const { points } = parse(z.object({ points: z.number().int().min(1).max(1_000_000) }), req.body);
+  // text the guest a code: they read it out to use points, which proves the number is theirs
+  app.post<{ Params: { id: string } }>(
+    "/api/orders/:id/loyalty/code",
+    { preHandler: cashiers, config: { rateLimit: { max: 20, timeWindow: "10 minutes" } } },
+    async (req) => {
+      const t = await tenantById(ctx, req.staff!.tenantId);
+      requireModule(t, "loyalty");
+      const o = await getOrder(ctx.db, t.id, req.params.id);
+      if (!o.customer_phone) throw badRequest("Add the guest's phone number to the order first");
+      return { sent: true, ...(await sendLoyaltyCode(ctx.db, t, o.customer_phone, S, send)) };
+    },
+  );
+
+  // check the guest's number without using points (they join loyalty at the till)
+  app.post<{ Params: { id: string } }>(
+    "/api/orders/:id/loyalty/verify",
+    { preHandler: cashiers, config: { rateLimit: { max: 30, timeWindow: "10 minutes" } } },
+    async (req) => {
+      const { code } = parse(codeBody, req.body);
+      const t = await tenantById(ctx, req.staff!.tenantId);
+      requireModule(t, "loyalty");
+      const o = await getOrder(ctx.db, t.id, req.params.id);
+      if (!o.customer_phone) throw badRequest("Add the guest's phone number to the order first");
+      const id = await checkLoyaltyCode(ctx.db, t, o.customer_phone, code, S);
+      const cu = await withTx(ctx.db, (c) => consumeCode(c, t, o.customer_phone!, id, o.customer_name));
+      return { verified: true, points: cu.points };
+    },
+  );
+
+  app.post<{ Params: { id: string } }>("/api/orders/:id/loyalty", { preHandler: cashiers, config: { rateLimit: { max: 30, timeWindow: "10 minutes" } } }, async (req) => {
+    const { points, code } = parse(z.object({ points: z.number().int().min(1).max(1_000_000), code: z.string().trim().min(1).max(10) }), req.body);
     const t = await tenantById(ctx, req.staff!.tenantId);
+    requireModule(t, "loyalty");
+    const o = await getOrder(ctx.db, t.id, req.params.id);
+    // say no before using up one of the guest's code tries
+    if (o.payment_status !== "unpaid" || ["cancelled", "completed"].includes(o.status)) throw conflict("Payment has started on this order, so its discounts can't change");
+    if (!o.customer_phone) throw badRequest("Add the guest's phone number to the order first");
+    const codeId = await checkLoyaltyCode(ctx.db, t, o.customer_phone, code, S);
     await withTx(ctx.db, async (c) => {
-      await redeemPoints(c, t, req.params.id, points, req.staff!.userId);
+      await redeemPoints(c, t, req.params.id, points, req.staff!.userId, codeId);
       await publishOrder(ctx.bus, c, await lockOrder(c, t.id, req.params.id), "order.updated");
     });
     return getOrder(ctx.db, t.id, req.params.id);
@@ -198,7 +235,7 @@ export async function rewardRoutes(app: FastifyInstance, ctx: AppContext, fetchF
       vals,
     );
     return {
-      customers: r.rows.map((c) => ({ id: c.id, phone: c.phone, name: c.name, points: c.points, visits: c.visits, spentPaise: c.spent_paise, lastVisitAt: c.last_visit_at })),
+      customers: r.rows.map((c) => ({ id: c.id, phone: c.phone, name: c.name, points: c.points, pendingPoints: c.pending_points, verified: Boolean(c.phone_verified_at), visits: c.visits, spentPaise: c.spent_paise, lastVisitAt: c.last_visit_at })),
     };
   });
 
@@ -218,7 +255,7 @@ export async function rewardRoutes(app: FastifyInstance, ctx: AppContext, fetchF
       [t.id, c.id],
     );
     return {
-      id: c.id, phone: c.phone, name: c.name, points: c.points, visits: c.visits, spentPaise: c.spent_paise,
+      id: c.id, phone: c.phone, name: c.name, points: c.points, pendingPoints: c.pending_points, verified: Boolean(c.phone_verified_at), visits: c.visits, spentPaise: c.spent_paise,
       firstVisitAt: c.first_visit_at, lastVisitAt: c.last_visit_at, ledger: ledger.rows,
     };
   });
@@ -321,6 +358,33 @@ export async function rewardRoutes(app: FastifyInstance, ctx: AppContext, fetchF
       });
       const u = await getOrder(ctx.db, t.id, o.id);
       return { totalPaise: u.total_paise, discountPaise: u.discount_paise };
+    },
+  );
+
+  app.post<{ Params: { token: string } }>(
+    "/api/public/orders/:token/loyalty/code",
+    { config: { rateLimit: { max: 5, timeWindow: "15 minutes" } } },
+    async (req) => {
+      const o = await getOrderByToken(ctx.db, req.params.token);
+      const t = await tenantById(ctx, o.tenant_id);
+      requireModule(t, "loyalty");
+      if (!o.customer_phone) throw badRequest("This order has no phone number");
+      return { sent: true, ...(await sendLoyaltyCode(ctx.db, t, o.customer_phone, S, send)) };
+    },
+  );
+
+  app.post<{ Params: { token: string } }>(
+    "/api/public/orders/:token/loyalty/verify",
+    { config: { rateLimit: { max: 10, timeWindow: "15 minutes" } } },
+    async (req) => {
+      const { code } = parse(codeBody, req.body);
+      const o = await getOrderByToken(ctx.db, req.params.token);
+      const t = await tenantById(ctx, o.tenant_id);
+      requireModule(t, "loyalty");
+      if (!o.customer_phone) throw badRequest("This order has no phone number");
+      const id = await checkLoyaltyCode(ctx.db, t, o.customer_phone, code, S);
+      const cu = await withTx(ctx.db, (c) => consumeCode(c, t, o.customer_phone!, id, o.customer_name));
+      return { verified: true, points: cu.points };
     },
   );
 

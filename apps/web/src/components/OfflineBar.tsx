@@ -21,8 +21,8 @@ export function OfflineBar() {
     try {
       const r = await syncNow(tenantId);
       const ok = r.filter((x) => x.ok).length;
-      const flagged = r.filter((x) => x.mismatch).length;
-      setMsg(ok ? `${ok} offline bill${ok === 1 ? "" : "s"} synced${flagged ? `, ${flagged} with a different total now, check Orders` : ""}.` : "");
+      const held = r.filter((x) => x.ok && !x.duplicate && x.review).length;
+      setMsg(ok ? `${ok} offline bill${ok === 1 ? "" : "s"} synced${held ? `. ${held} wait${held === 1 ? "s" : ""} for a manager to check under Offline bills` : ""}.` : "");
     } catch {
       /* still offline */
     } finally {
@@ -77,7 +77,7 @@ export function OfflineBar() {
                   <td>
                     {b.error && can("manager") && (
                       <button className="btn sm danger" onClick={() => {
-                        if (confirm(`Remove offline bill ${b.localNumber} from this device? Enter it again by hand if it was real.`)) dropBill(tenantId, b.key);
+                        if (confirm(`Remove offline bill ${b.localNumber} from this device? Enter it again by hand if it was real. A manager will see that its number is missing.`)) dropBill(tenantId, b.key);
                       }}>Remove</button>
                     )}
                   </td>

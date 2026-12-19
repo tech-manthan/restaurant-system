@@ -9,6 +9,9 @@ import type { Category, DiningTable, MenuItem } from "./types";
  */
 export interface OfflineBundle {
   savedAt: string;
+  /** The server's signed note that this device was online at savedAt. Bills carry it. */
+  pass?: string;
+  passUntil?: string;
   tax: { pricesIncludeTax: boolean; gstRegistered: boolean; defaultRateBp: number; roundToRupee: boolean };
   categories: Category[];
   items: MenuItem[];
@@ -69,7 +72,7 @@ export function loadBundle(tenantId: string): OfflineBundle | null {
 
 export async function refreshBundle(tenantId: string): Promise<OfflineBundle | null> {
   try {
-    const b = await api<OfflineBundle>("/api/offline/bundle");
+    const b = await api<OfflineBundle>(`/api/offline/bundle?deviceId=${encodeURIComponent(deviceId())}`);
     saveBundle(tenantId, b);
     return b;
   } catch {
@@ -88,7 +91,14 @@ export function nextLocalNumber(tenantId: string): number {
 }
 
 export function queueBill(tenantId: string, bill: Omit<OfflineOrderInput, "key" | "createdAt" | "localNumber">): QueuedBill {
-  const q: QueuedBill = { ...bill, key: `${deviceId()}-${Date.now().toString(36)}-${randomId(6)}`, createdAt: new Date().toISOString(), localNumber: nextLocalNumber(tenantId) };
+  const q: QueuedBill = {
+    ...bill,
+    key: `${deviceId()}-${Date.now().toString(36)}-${randomId(6)}`,
+    createdAt: new Date().toISOString(),
+    localNumber: nextLocalNumber(tenantId),
+    // the pass this device holds now: the server checks the bill's time against it
+    pass: loadBundle(tenantId)?.pass,
+  };
   write(k(tenantId, "queue"), [...queued(tenantId), q]);
   return q;
 }

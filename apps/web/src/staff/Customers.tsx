@@ -4,7 +4,7 @@ import { inr, timeAgo } from "../lib/format";
 import { useSession } from "../session";
 import { Empty, Field, Loading, Modal, useAsync } from "../components/ui";
 
-interface Guest { id: string; phone: string; name: string; points: number; visits: number; spentPaise: number; lastVisitAt: string | null }
+interface Guest { id: string; phone: string; name: string; points: number; pendingPoints?: number; verified?: boolean; visits: number; spentPaise: number; lastVisitAt: string | null }
 interface LedgerRow { id: string; kind: string; points: number; note: string; createdAt: string; orderNumber: number | null; by: string | null }
 
 const KIND_LABEL: Record<string, string> = { earn: "Earned", redeem: "Used", reverse_earn: "Taken back (cancelled)", reverse_redeem: "Given back", adjust: "Adjusted" };
@@ -34,7 +34,7 @@ export function CustomersPage() {
               {res.data.customers.map((c) => (
                 <tr key={c.id} className="click" onClick={() => setOpen(c.id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && setOpen(c.id)}>
                   <td>{c.name || "Guest"}<div className="small muted">{showPhone(c.phone)}</div></td>
-                  <td className="right num">{c.points}</td>
+                  <td className="right num">{c.points}{(c.pendingPoints ?? 0) > 0 && <div className="small muted">+{c.pendingPoints} waiting</div>}</td>
                   <td className="right num">{c.visits}</td>
                   <td className="right num">{inr(c.spentPaise)}</td>
                   <td className="small">{c.lastVisitAt ? timeAgo(c.lastVisitAt) : "Not yet"}</td>
@@ -75,7 +75,12 @@ function GuestDetail({ id, onClose }: { id: string; onClose: () => void }) {
       ) : (
         <div className="stack">
           <div className="grid g3">
-            <div className="card stat"><div className="l">Points</div><div className="v">{g.points}</div></div>
+            <div className="card stat">
+              <div className="l">Points</div>
+              <div className="v">{g.points}</div>
+              {(g.pendingPoints ?? 0) > 0 && <div className="small muted">{g.pendingPoints} more once the guest checks their number</div>}
+              {g.verified === false && !g.pendingPoints && <div className="small muted">Number not checked yet</div>}
+            </div>
             <div className="card stat"><div className="l">Visits</div><div className="v">{g.visits}</div></div>
             <div className="card stat"><div className="l">Spent</div><div className="v">{inr(g.spentPaise)}</div></div>
           </div>

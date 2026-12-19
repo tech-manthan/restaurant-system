@@ -5,6 +5,7 @@ import { hardwareSettingsSchema } from "./hardware";
 import { accountingSettingsSchema } from "./accounting";
 import { websiteSettingsSchema } from "./website";
 import { feedbackSettingsSchema, loyaltySettingsSchema, tipsSettingsSchema, whatsappSettingsSchema } from "./rewards";
+import { offlineSettingsSchema } from "./offline";
 
 /** Per-restaurant settings. Everything a restaurant can customise without code. */
 export const brandingSchema = z.object({
@@ -64,6 +65,7 @@ export const settingsSchema = z.object({
   hardware: hardwareSettingsSchema.prefault({}),
   accounting: accountingSettingsSchema.prefault({}),
   website: websiteSettingsSchema.prefault({}),
+  offline: offlineSettingsSchema.prefault({}),
   currency: z.literal("INR").default("INR"),
   timezone: z.string().default("Asia/Kolkata"),
 });

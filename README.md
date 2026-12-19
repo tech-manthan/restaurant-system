@@ -74,10 +74,16 @@ With `DEPLOY_MODE=selfhost` and no licence, the core runs (QR ordering, POS, kit
 
 ```bash
 pnpm issue-licence keygen                                  # once, by the vendor; keep the private key safe
-LICENCE_PRIVATE_KEY=... pnpm issue-licence issue "Spice Route Pvt Ltd" 1 2027-12-31
+LICENCE_PRIVATE_KEY=... pnpm issue-licence issue "Spice Route Pvt Ltd" 1 2027-12-31             # checks in, one server
+LICENCE_PRIVATE_KEY=... pnpm issue-licence issue "Hill Dhaba" 1 2027-12-31 --offline            # never checks in
+DATABASE_URL=<licence server db> pnpm issue-licence revoke lic_0123abcd "refunded"               # withdraw a licence
 ```
 
-Put the printed key in the customer's `.env` as `LICENSE_KEY`, with the vendor's `LICENSE_PUBLIC_KEY`.
+Put the printed key in the customer's `.env` as `LICENSE_KEY`, and bake the vendor's public key into their image (see Security notes).
+
+Licences check in by default. The install sends its licence, a random install id and its number of restaurants to `LICENSE_SERVER_URL` every 6 hours, and gets a signed lease that lasts 7 days. Until the first check-in, and once a lease runs out, the install runs the free core only. The licence server refuses a key already active on another server, an install running more restaurants than it paid for, and a withdrawn licence.
+
+The licence server is the same Parosa API with `LICENSING_PRIVATE_KEY` set to the vendor's private key: it then serves `POST /api/licensing/checkin`. Use `--offline` only for a restaurant with no internet; such a licence can't be withdrawn or kept to one server.
 
 ## Payments with Razorpay
 
@@ -186,6 +192,8 @@ The full findings report is in [SECURITY.md](SECURITY.md).
 - The live order stream opens with a short-lived ticket, never with a login in its address.
 - Each restaurant's data is scoped by tenant in every query, and a test sweeps every staff route with another restaurant's ids.
 - Guests only see their own order, through an unguessable link. Public lookups, login, signup, guest ordering and payment endpoints are rate limited.
+- Loyalty points can only be used with a one-time code texted to the guest's phone (`OTP_MODE`). Points earned on a number nobody has checked wait until the guest checks it.
+- Each time a till is online it gets a signed offline pass. Offline bills must fall inside the time their pass was current, keep the device's bill numbers in order and arrive within a few hours; any that don't wait for a manager under **Offline bills**.
 - Picture links must be https. Pages carry a strict content security policy and can't be framed.
 - Self-host images bake in the licence public key with `--build-arg LICENSE_PUBLIC_KEY=...`, and the licence is checked again every hour.
 - Network printing to the LAN is off unless `LAN_PRINTING=true`, and only private addresses on ports 9100–9109 are allowed.

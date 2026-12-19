@@ -11,11 +11,13 @@ export function Discounts({ order, onChanged }: { order: Order; onChanged: (o: O
   const { has, can } = useSession();
   const [code, setCode] = useState("");
   const [points, setPoints] = useState("");
+  const [otp, setOtp] = useState("");
+  const [codeSent, setCodeSent] = useState<{ devCode?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const loyaltyOn = has("loyalty") && Boolean(order.customer_phone);
   const guest = useAsync(
-    () => (loyaltyOn ? api<{ customer: { points: number; maxRedeemable: number } | null; pointValuePaise: number; minRedeemPoints: number }>(`/api/orders/${order.id}/customer`) : Promise.resolve(null)),
+    () => (loyaltyOn ? api<{ customer: { points: number; pendingPoints: number; verified: boolean; maxRedeemable: number } | null; pointValuePaise: number; minRedeemPoints: number }>(`/api/orders/${order.id}/customer`) : Promise.resolve(null)),
     [order.id, loyaltyOn, order.total_paise],
   );
   const open = order.payment_status === "unpaid" && !["completed", "cancelled"].includes(order.status);
@@ -39,8 +41,24 @@ export function Discounts({ order, onChanged }: { order: Order; onChanged: (o: O
   const redeem = (e: FormEvent) => {
     e.preventDefault();
     const n = Number(points);
-    if (Number.isInteger(n) && n > 0) void run(() => api<Order>(`/api/orders/${order.id}/loyalty`, { body: { points: n } })).then(() => setPoints(""));
+    if (Number.isInteger(n) && n > 0 && otp.length === 6)
+      void run(() => api<Order>(`/api/orders/${order.id}/loyalty`, { body: { points: n, code: otp } })).then(() => {
+        setPoints("");
+        setOtp("");
+        setCodeSent(null);
+      });
   };
+  async function sendCode() {
+    setBusy(true);
+    setError(null);
+    try {
+      setCodeSent(await api<{ sent: boolean; devCode?: string }>(`/api/orders/${order.id}/loyalty/code`, { body: {} }));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   const g = guest.data;
 
   return (
@@ -65,13 +83,25 @@ export function Discounts({ order, onChanged }: { order: Order; onChanged: (o: O
             <button className="btn sm" disabled={busy} onClick={() => run(() => api<Order>(`/api/orders/${order.id}/loyalty`, { method: "DELETE" }))}>Give points back</button>
           </div>
         ) : g.customer && g.customer.maxRedeemable >= g.minRedeemPoints ? (
-          <form className="row" onSubmit={redeem}>
-            <span className="small">{g.customer.points} points. Up to {g.customer.maxRedeemable} can be used.</span>
-            <input className="input" aria-label="Points to use" inputMode="numeric" value={points} onChange={(e) => setPoints(e.target.value.replace(/\D/g, ""))} style={{ maxWidth: 100 }} />
-            <button className="btn sm" disabled={busy || !points}>Use points</button>
-          </form>
+          <div className="stack" style={{ gap: 6 }}>
+            <span className="small">
+              {g.customer.points + g.customer.pendingPoints} points. Up to {g.customer.maxRedeemable} can be used.
+              {!g.customer.verified && " The guest's number gets checked with the code."}
+            </span>
+            {!codeSent ? (
+              <button type="button" className="btn sm" disabled={busy} onClick={() => void sendCode()}>Text the guest a code</button>
+            ) : (
+              <form className="row" onSubmit={redeem}>
+                <input className="input" aria-label="Code from the guest's phone" placeholder="Code" inputMode="numeric" value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} style={{ maxWidth: 90 }} />
+                <input className="input" aria-label="Points to use" placeholder="Points" inputMode="numeric" value={points} onChange={(e) => setPoints(e.target.value.replace(/\D/g, ""))} style={{ maxWidth: 90 }} />
+                <button className="btn sm" disabled={busy || !points || otp.length !== 6}>Use points</button>
+                <button type="button" className="btn sm ghost" disabled={busy} onClick={() => void sendCode()}>Send again</button>
+              </form>
+            )}
+            {codeSent?.devCode && <span className="small muted">Test server: the code is {codeSent.devCode}</span>}
+          </div>
         ) : (
-          <span className="small muted">{g.customer ? `${g.customer.points} points so far` : "New guest: points are added once the bill is paid"}</span>
+          <span className="small muted">{g.customer ? `${g.customer.points + g.customer.pendingPoints} points so far` : "New guest: points are added once the bill is paid"}</span>
         ))}
       {error && <div className="error" role="alert">{error}</div>}
     </div>

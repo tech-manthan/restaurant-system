@@ -95,3 +95,46 @@ export function Feedback({ token, state, onSent }: { token: string; state: { giv
     </form>
   );
 }
+
+/** Points on an unchecked number wait until the guest proves it's their phone with a text code. */
+export function VerifyPhone({ token, onDone }: { token: string; onDone: () => void }) {
+  const [sent, setSent] = useState<{ devCode?: string } | null>(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function go(fn: () => Promise<void>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const send = () => go(async () => setSent(await api<{ devCode?: string }>(`/api/public/orders/${token}/loyalty/code`, { body: {}, auth: false })));
+  const check = (e: FormEvent) => {
+    e.preventDefault();
+    void go(async () => {
+      await api(`/api/public/orders/${token}/loyalty/verify`, { body: { code }, auth: false });
+      onDone();
+    });
+  };
+  return (
+    <div className="card stack" style={{ gap: 8 }}>
+      <strong>Keep your points</strong>
+      <span className="small muted">Check your phone number once with a text code, and your points are yours to use on your next visit.</span>
+      {!sent ? (
+        <button className="btn" disabled={busy} onClick={() => void send()}>Text me a code</button>
+      ) : (
+        <form className="row" onSubmit={check}>
+          <input className="input" aria-label="Code from your phone" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} style={{ maxWidth: 120 }} />
+          <button className="btn" disabled={busy || code.length !== 6}>Check</button>
+        </form>
+      )}
+      {sent?.devCode && <span className="small muted">Test server: the code is {sent.devCode}</span>}
+      {error && <div className="error" role="alert">{error}</div>}
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { Feedback, GuestCoupon } from "./Extras";
+import { Feedback, GuestCoupon, VerifyPhone } from "./Extras";
 import { api, subscribe } from "../lib/api";
 import { clock, inr } from "../lib/format";
 import { Loading, Modal, Veg, useAsync } from "../components/ui";
@@ -23,7 +23,7 @@ const HEADLINE: Record<string, string> = {
 export function GuestOrder() {
   const { token = "" } = useParams();
   const [params, setParams] = useSearchParams();
-  const res = useAsync(() => api<{ order: GuestOrderView; restaurant: PublicRestaurant; splits?: GuestSplit[]; feedback?: { given: boolean; reviewUrl: string | null } | null; pointsEarned?: number | null; couponsOn?: boolean }>(`/api/public/orders/${token}`, { auth: false }), [token]);
+  const res = useAsync(() => api<{ order: GuestOrderView; restaurant: PublicRestaurant; splits?: GuestSplit[]; feedback?: { given: boolean; reviewUrl: string | null } | null; pointsEarned?: number | null; phoneToVerify?: boolean; couponsOn?: boolean }>(`/api/public/orders/${token}`, { auth: false }), [token]);
   const [paying, setPaying] = useState(false);
   const [mock, setMock] = useState<Checkout | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -134,6 +134,7 @@ export function GuestOrder() {
           <GuestCoupon token={token} onApplied={() => void res.reload()} />
         )}
         {(res.data?.pointsEarned ?? 0) > 0 && <div className="notice">You earned {res.data!.pointsEarned} points on this visit.</div>}
+        {(res.data?.pointsEarned ?? 0) > 0 && res.data?.phoneToVerify && <VerifyPhone token={token} onDone={() => void res.reload()} />}
         {res.data?.feedback && o.status !== "cancelled" && (o.paymentStatus === "paid" || ["served", "completed"].includes(o.status)) && (
           <Feedback token={token} state={res.data.feedback} onSent={() => void res.reload()} />
         )}

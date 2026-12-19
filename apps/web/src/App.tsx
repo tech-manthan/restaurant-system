@@ -34,6 +34,7 @@ function RequireStaff({ children }: { children: ReactNode }) {
 
 import { CouponsPage } from "./staff/Coupons";
 import { DeliveryPage } from "./staff/Delivery";
+import { OfflineReviewPage } from "./staff/OfflineReview";
 import { OutletsPage } from "./staff/Outlets";
 import { InsightsPage } from "./staff/Insights";
 import { HardwarePage } from "./staff/Hardware";
@@ -76,6 +77,7 @@ export function App() {
                 <Route path="reports" element={<ReportsPage />} />
                 <Route path="coupons" element={<CouponsPage />} />
                 <Route path="delivery" element={<DeliveryPage />} />
+                <Route path="offline-bills" element={<OfflineReviewPage />} />
                 <Route path="outlets" element={<OutletsPage />} />
                 <Route path="insights" element={<InsightsPage />} />
                 <Route path="hardware" element={<HardwarePage />} />

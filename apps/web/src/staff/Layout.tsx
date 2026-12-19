@@ -47,6 +47,7 @@ export function Layout() {
         {can("manager") && link("/app/tables", "Tables & QR codes")}
         {has("coupons") && can("manager") && link("/app/coupons", "Coupons")}
         {has("delivery_sync") && can("manager") && link("/app/delivery", "Delivery")}
+        {has("offline_billing") && can("manager") && link("/app/offline-bills", "Offline bills")}
         {has("reports") && can("manager") && link("/app/reports", "Reports")}
         {has("ai_insights") && can("manager") && link("/app/insights", "Insights")}
         {has("accounting_export") && can("manager") && link("/app/accounting", "Accounting export")}

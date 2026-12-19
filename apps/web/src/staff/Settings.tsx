@@ -223,11 +223,14 @@ function GuestsTab({ t, onSaved }: { t: TenantAdmin; onSaved: () => Promise<void
 function OrderingTab({ t, onSaved }: { t: TenantAdmin; onSaved: () => Promise<void> }) {
   const [o, setO] = useState(t.settings.ordering);
   const [d, setD] = useState(t.settings.delivery);
+  const [off, setOff] = useState(t.settings.offline);
   const { save, busy, banner } = useSaver(onSaved);
   const online = t.modules.find((m) => m.key === "online_payments")?.enabled;
   const delivery = t.modules.find((m) => m.key === "delivery_sync")?.enabled;
+  const offline = t.modules.find((m) => m.key === "offline_billing")?.enabled;
+  const hours = (v: string, def: number) => Math.min(72, Math.max(1, Math.round(Number(v) || def)));
   return (
-    <form className="card pad stack" style={{ maxWidth: 640 }} onSubmit={(e: FormEvent) => { e.preventDefault(); void save(() => patchSettings(delivery ? { ordering: o, delivery: d } : { ordering: o })); }}>
+    <form className="card pad stack" style={{ maxWidth: 640 }} onSubmit={(e: FormEvent) => { e.preventDefault(); void save(() => patchSettings({ ordering: o, ...(delivery ? { delivery: d } : {}), ...(offline ? { offline: off } : {}) })); }}>
       {banner}
       <label className="check"><input type="checkbox" checked={o.acceptingOrders} onChange={(e) => setO({ ...o, acceptingOrders: e.target.checked })} /> Take QR orders now</label>
       <label className="check"><input type="checkbox" checked={o.allowPayLater} onChange={(e) => setO({ ...o, allowPayLater: e.target.checked })} /> Guests can pay at the counter after eating</label>
@@ -242,6 +245,17 @@ function OrderingTab({ t, onSaved }: { t: TenantAdmin; onSaved: () => Promise<vo
           <div className="small muted">Under GST section 9(5) the delivery platform collects and pays the 5% on restaurant orders it delivers, so these bills carry no tax. Untick only if your accountant says otherwise.</div>
           <Field label="Usual cooking time (minutes)">
             <input className="input" type="number" min={5} max={120} value={d.defaultPrepMinutes} onChange={(e) => setD({ ...d, defaultPrepMinutes: Math.min(120, Math.max(5, Math.round(Number(e.target.value) || 20))) })} />
+          </Field>
+        </fieldset>
+      )}
+      {offline && (
+        <fieldset className="stack">
+          <legend><b>Offline bills</b></legend>
+          <Field label="A till can bill offline for (hours)" hint="Counted from when it was last online. Bills outside this wait for a manager.">
+            <input className="input" type="number" min={1} max={72} value={off.passHours} onChange={(e) => setOff({ ...off, passHours: hours(e.target.value, 24) })} />
+          </Field>
+          <Field label="Bills synced later than this wait for a manager (hours)">
+            <input className="input" type="number" min={1} max={72} value={off.reviewAfterHours} onChange={(e) => setOff({ ...off, reviewAfterHours: hours(e.target.value, 4) })} />
           </Field>
         </fieldset>
       )}

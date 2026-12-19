@@ -79,6 +79,36 @@ export async function verifyStreamTicket(ticket: string, secret: string): Promis
   return { userId: String(payload.sub), tenantId: String(payload.tid) };
 }
 
+/**
+ * An offline pass: the server's signed note that a POS device was online at `iat`. Offline
+ * bills must be dated within the time the pass was the device's newest. It carries no login,
+ * and logins and stream tickets can't stand in for it.
+ */
+export interface OfflinePass {
+  id: string;
+  tenantId: string;
+  deviceId: string;
+  issuedAt: Date;
+  until: Date;
+}
+
+export async function signOfflinePass(p: OfflinePass, secret: string): Promise<string> {
+  return new SignJWT({ tid: p.tenantId, dev: p.deviceId, until: Math.floor(p.until.getTime() / 1000) })
+    .setProtectedHeader({ alg: "HS256" })
+    .setJti(p.id)
+    .setIssuer(ISSUER)
+    .setAudience("offline-pass")
+    .setIssuedAt(Math.floor(p.issuedAt.getTime() / 1000))
+    .sign(key(secret));
+}
+
+/** Checks the signature only; whether a bill fits the pass is the caller's call. */
+export async function verifyOfflinePass(pass: string, secret: string): Promise<OfflinePass> {
+  const { payload } = await jwtVerify(pass, key(secret), { issuer: ISSUER, audience: "offline-pass", algorithms: ["HS256"] });
+  if (typeof payload.jti !== "string" || typeof payload.iat !== "number" || typeof payload.until !== "number") throw new Error("bad pass");
+  return { id: payload.jti, tenantId: String(payload.tid), deviceId: String(payload.dev), issuedAt: new Date(payload.iat * 1000), until: new Date(payload.until * 1000) };
+}
+
 export function bearer(req: FastifyRequest): string | undefined {
   const h = req.headers.authorization;
   if (h?.startsWith("Bearer ")) return h.slice(7);

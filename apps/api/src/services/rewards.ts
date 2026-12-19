@@ -8,8 +8,10 @@ import {
   pointsEarned,
   type CouponKind,
 } from "@parosa/shared";
-import type { PoolClient } from "pg";
-import { badRequest, conflict, notFound } from "../errors";
+import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
+import type { Pool, PoolClient } from "pg";
+import { badRequest, conflict, notFound, tooMany } from "../errors";
+import type { CodeSender } from "../messaging";
 import { has, requireModule, type Tenant } from "../tenant";
 import { issueInvoice, type InvoiceRow } from "./invoices";
 import type { OrderRow } from "./orders";
@@ -37,6 +39,8 @@ export interface CustomerRow {
   phone: string;
   name: string;
   points: number;
+  pending_points: number;
+  phone_verified_at: Date | null;
   visits: number;
   spent_paise: number;
 }
@@ -154,13 +158,17 @@ async function upsertCustomer(c: PoolClient, tenantId: string, phone: string, na
   return (await c.query<CustomerRow>("SELECT * FROM customers WHERE id=$1 FOR UPDATE", [r.rows[0]!.id])).rows[0]!;
 }
 
-/** Use a guest's points on an unpaid bill. Staff only: the cashier checks the guest is who they say. */
-export async function redeemPoints(c: PoolClient, t: Tenant, orderId: string, points: number, userId: string): Promise<void> {
+/**
+ * Use a guest's points on an unpaid bill. Staff only, and only with the one-time code the
+ * guest just got on their phone, so nobody can spend points on a number that isn't theirs.
+ */
+export async function redeemPoints(c: PoolClient, t: Tenant, orderId: string, points: number, userId: string, codeId: string): Promise<void> {
   requireModule(t, "loyalty");
   const o = await lockOrder(c, t.id, orderId);
   await assertDiscountable(c, o);
   if (!o.customer_phone) throw badRequest("Add the guest's phone number to the order first");
   if (o.loyalty_points_used > 0) throw conflict("Points are already used on this bill. Remove them first.");
+  await consumeCode(c, t, o.customer_phone, codeId, o.customer_name);
   const cu = await findCustomer(c, t.id, o.customer_phone, true);
   if (!cu || cu.points <= 0) throw badRequest("This guest has no points yet");
   const gross = await grossOf(c, orderId);
@@ -208,8 +216,16 @@ export async function customerForOrder(c: PoolClient | import("pg").Pool, t: Ten
   if (!o.customer_phone) return null;
   const r = await c.query<CustomerRow>("SELECT * FROM customers WHERE tenant_id=$1 AND phone=$2", [t.id, normalizePhone(o.customer_phone)]);
   const cu = r.rows[0];
-  if (!cu) return { points: 0, visits: 0, maxRedeemable: 0 };
-  return { points: cu.points, visits: cu.visits, maxRedeemable: maxRedeemable(cu.points, o.gross_paise - (o.discount_paise - o.loyalty_points_used * t.settings.loyalty.pointValuePaise), t.settings.loyalty) };
+  if (!cu) return { points: 0, pendingPoints: 0, verified: false, visits: 0, maxRedeemable: 0 };
+  // checking the code during redemption also unlocks waiting points, so they count here
+  const usable = cu.points + cu.pending_points;
+  return {
+    points: cu.points,
+    pendingPoints: cu.pending_points,
+    verified: Boolean(cu.phone_verified_at),
+    visits: cu.visits,
+    maxRedeemable: maxRedeemable(usable, o.gross_paise - (o.discount_paise - o.loyalty_points_used * t.settings.loyalty.pointValuePaise), t.settings.loyalty),
+  };
 }
 
 // ---------- order paid / cancelled ----------
@@ -230,8 +246,10 @@ export async function afterPaid(c: PoolClient, t: Tenant, orderId: string): Prom
       [t.id, cu.id, o.id, pts],
     );
     if (ins.rowCount) {
+      // points on a number nobody has checked wait until the guest proves the phone is theirs
+      const col = cu.phone_verified_at ? "points" : "pending_points";
       await c.query(
-        `UPDATE customers SET points = points + $2, visits = visits + 1, spent_paise = spent_paise + $3,
+        `UPDATE customers SET ${col} = ${col} + $2, visits = visits + 1, spent_paise = spent_paise + $3,
                 first_visit_at = coalesce(first_visit_at, now()), last_visit_at = now() WHERE id=$1`,
         [cu.id, pts, o.total_paise],
       );
@@ -252,8 +270,79 @@ export async function afterCancelled(c: PoolClient, t: Tenant, o: OrderRow): Pro
   for (const row of earned.rows) {
     if (row.n <= 0) continue;
     const cu = (await c.query<CustomerRow>("SELECT * FROM customers WHERE id=$1 FOR UPDATE", [row.customer_id])).rows[0]!;
-    const take = Math.min(row.n, cu.points);
-    await c.query("UPDATE customers SET points = points - $2, visits = greatest(visits - 1, 0) WHERE id=$1", [cu.id, take]);
+    const fromPending = Math.min(row.n, cu.pending_points);
+    const fromPoints = Math.min(row.n - fromPending, cu.points);
+    await c.query("UPDATE customers SET pending_points = pending_points - $2, points = points - $3, visits = greatest(visits - 1, 0) WHERE id=$1", [cu.id, fromPending, fromPoints]);
     await c.query("INSERT INTO loyalty_ledger (tenant_id, customer_id, order_id, kind, points) VALUES ($1,$2,$3,'reverse_earn',$4)", [t.id, cu.id, o.id, -row.n]);
   }
+}
+
+// ---------- one-time codes for a guest's phone ----------
+export const CODE_MINUTES = 10;
+export const CODE_TRIES = 5;
+/** Codes one number can be sent in 15 minutes, and one restaurant in an hour. */
+export const CODES_PER_PHONE = 3;
+export const CODES_PER_TENANT_HOUR = 60;
+
+function codeHash(secret: string, tenantId: string, phone: string, code: string): Buffer {
+  return createHmac("sha256", secret).update(`${tenantId}:${phone}:${code}`).digest();
+}
+
+/** Text a fresh six-digit code to a guest's number. */
+export async function sendLoyaltyCode(db: Pool, t: Tenant, rawPhone: string, secret: string, send: CodeSender): Promise<{ devCode?: string }> {
+  requireModule(t, "loyalty");
+  const phone = normalizePhone(rawPhone);
+  if (phone.length < 10 || phone.length > 15) throw badRequest("That phone number doesn't look right");
+  const recent = await db.query<{ phone_n: number; tenant_n: number }>(
+    `SELECT count(*) FILTER (WHERE phone=$2 AND created_at > now() - interval '15 minutes')::int AS phone_n,
+            count(*) FILTER (WHERE created_at > now() - interval '1 hour')::int AS tenant_n
+       FROM loyalty_codes WHERE tenant_id=$1 AND created_at > now() - interval '1 hour'`,
+    [t.id, phone],
+  );
+  if (recent.rows[0]!.phone_n >= CODES_PER_PHONE) throw tooMany("Too many codes for this number. Try again in 15 minutes.");
+  if (recent.rows[0]!.tenant_n >= CODES_PER_TENANT_HOUR) throw tooMany("Too many codes sent in the last hour. Try again later.");
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const sent = await send(phone, code, t.name);
+  if (!sent.ok) throw conflict(sent.error ?? "The code wasn't sent");
+  // only one live code per number: a new one replaces the old
+  await db.query("UPDATE loyalty_codes SET used_at=now() WHERE tenant_id=$1 AND phone=$2 AND used_at IS NULL", [t.id, phone]);
+  await db.query("INSERT INTO loyalty_codes (tenant_id, phone, code_hash, expires_at) VALUES ($1,$2,$3, now() + make_interval(mins => $4))", [
+    t.id, phone, codeHash(secret, t.id, phone, code).toString("hex"), CODE_MINUTES,
+  ]);
+  return sent.devCode ? { devCode: sent.devCode } : {};
+}
+
+/**
+ * Check a code. Each try counts even when it fails, so it runs on its own, outside the
+ * caller's transaction. Returns the code's id for consumeCode.
+ */
+export async function checkLoyaltyCode(db: Pool, t: Tenant, rawPhone: string, code: string, secret: string): Promise<string> {
+  const phone = normalizePhone(rawPhone);
+  const r = await db.query<{ id: string; code_hash: string }>(
+    `UPDATE loyalty_codes SET attempts = attempts + 1
+      WHERE id = (SELECT id FROM loyalty_codes WHERE tenant_id=$1 AND phone=$2 AND used_at IS NULL AND expires_at > now()
+                   ORDER BY created_at DESC LIMIT 1)
+        AND attempts < $3
+      RETURNING id, code_hash`,
+    [t.id, phone, CODE_TRIES],
+  );
+  const row = r.rows[0];
+  if (!row) throw badRequest("That code has run out. Send a new one.");
+  const want = Buffer.from(row.code_hash, "hex");
+  const got = codeHash(secret, t.id, phone, code.trim());
+  if (!/^\d{6}$/.test(code.trim()) || !timingSafeEqual(want, got)) throw badRequest("That code isn't right");
+  return row.id;
+}
+
+/** Use up a checked code and mark the number as the guest's, adding any waiting points. */
+export async function consumeCode(c: PoolClient, t: Tenant, rawPhone: string, codeId: string, name: string | null): Promise<CustomerRow> {
+  const phone = normalizePhone(rawPhone);
+  const used = await c.query("UPDATE loyalty_codes SET used_at=now() WHERE id=$1 AND tenant_id=$2 AND phone=$3 AND used_at IS NULL", [codeId, t.id, phone]);
+  if (!used.rowCount) throw badRequest("That code has already been used. Send a new one.");
+  const cu = await upsertCustomer(c, t.id, phone, name);
+  await c.query(
+    "UPDATE customers SET phone_verified_at = coalesce(phone_verified_at, now()), points = points + pending_points, pending_points = 0 WHERE id=$1",
+    [cu.id],
+  );
+  return (await c.query<CustomerRow>("SELECT * FROM customers WHERE id=$1", [cu.id])).rows[0]!;
 }

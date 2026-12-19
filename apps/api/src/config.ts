@@ -15,6 +15,10 @@ const envSchema = z.object({
   LICENSE_KEY: z.string().optional(),
   /** Base64 (SPKI DER) Ed25519 public key that licence keys are checked against. */
   LICENSE_PUBLIC_KEY: z.string().optional(),
+  /** Self-host: the Parosa licence server that online licences check in with. */
+  LICENSE_SERVER_URL: z.string().url().optional(),
+  /** Licence server only (the server Parosa runs to sell licences): base64 PKCS8 Ed25519 private key. */
+  LICENSING_PRIVATE_KEY: z.string().optional(),
   /** Allow new restaurants to sign up. */
   ALLOW_SIGNUP: z.string().default("true").transform((v) => v === "true"),
   /** mock = simulated payments for local testing; razorpay = real Razorpay API (use test keys). */
@@ -30,6 +34,15 @@ const envSchema = z.object({
   /** Approved message template with one body parameter: the bill message. */
   WHATSAPP_TEMPLATE: z.string().default("parosa_bill"),
   WHATSAPP_API_BASE: z.string().default("https://graph.facebook.com/v21.0"),
+  /**
+   * One-time codes that check a loyalty guest's phone. mock = nothing is sent (development only:
+   * the code comes back in the reply); whatsapp = the WhatsApp Cloud settings above; http = POST
+   * { to, text } with a bearer token to an SMS gateway of your choice.
+   */
+  OTP_MODE: z.enum(["mock", "whatsapp", "http"]).default("mock"),
+  OTP_HTTP_URL: z.string().url().optional(),
+  OTP_HTTP_TOKEN: z.string().optional(),
+  OTP_WHATSAPP_TEMPLATE: z.string().default("parosa_code"),
   /** Swiggy/Zomato partner calls. mock = record only; live needs the platform's approved partner API. */
   DELIVERY_MODE: z.enum(["mock", "live"]).default("mock"),
   SWIGGY_API_BASE: z.string().url().optional(),

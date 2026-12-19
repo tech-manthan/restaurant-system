@@ -21,9 +21,11 @@ import { orgRoutes } from "./routes/org";
 import { insightRoutes } from "./routes/insights";
 import { hardwareRoutes } from "./routes/hardware";
 import { accountingRoutes } from "./routes/accounting";
+import type { CodeSender } from "./messaging";
 import type { RawSender } from "./hardware/printer";
 import { staffingRoutes } from "./routes/staffing";
 import { tableRoutes } from "./routes/tables";
+import { licensingRoutes } from "./routes/licensing";
 import { webhookRoutes } from "./routes/webhooks";
 
 /** What the web app's pages may load. */
@@ -43,7 +45,7 @@ export const WEB_CSP = [
   "frame-ancestors 'none'",
 ].join("; ");
 
-export async function buildApp(ctx: AppContext, opts: { logger?: boolean; sendRaw?: RawSender } = {}): Promise<FastifyInstance> {
+export async function buildApp(ctx: AppContext, opts: { logger?: boolean; sendRaw?: RawSender; sendCode?: CodeSender; fetchFn?: typeof fetch } = {}): Promise<FastifyInstance> {
   const app = Fastify({
     logger: opts.logger
       ? {
@@ -123,7 +125,7 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean; sendRa
     publicUrl: ctx.cfg.PUBLIC_URL,
     licence:
       ctx.cfg.DEPLOY_MODE === "selfhost"
-        ? { valid: ctx.licence.valid, reason: ctx.licence.reason, licensee: ctx.licence.payload?.licensee, expiresAt: ctx.licence.payload?.expiresAt }
+        ? { valid: ctx.licence.valid, reason: ctx.licence.reason, licensee: ctx.licence.payload?.licensee, expiresAt: ctx.licence.payload?.expiresAt, checkedInUntil: ctx.licence.leaseExpiresAt }
         : null,
     modules: MODULE_KEYS.map((k) => MODULES[k]),
   }));
@@ -136,7 +138,7 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean; sendRa
   await reportRoutes(app, ctx);
   await inventoryRoutes(app, ctx);
   await floorRoutes(app, ctx);
-  await rewardRoutes(app, ctx);
+  await rewardRoutes(app, ctx, opts.fetchFn, opts.sendCode);
   await deliveryRoutes(app, ctx);
   await offlineRoutes(app, ctx);
   await orgRoutes(app, ctx);
@@ -146,6 +148,7 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean; sendRa
   await staffingRoutes(app, ctx);
   await publicRoutes(app, ctx);
   await webhookRoutes(app, ctx);
+  await licensingRoutes(app, ctx);
 
   // Serve the built web app in production (single container).
   const webDist = ctx.cfg.WEB_DIST;

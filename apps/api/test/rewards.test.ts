@@ -107,7 +107,8 @@ describe("coupons", () => {
     expect((await call("POST", `/api/orders/${o.id}/coupon`, { code: "SAVE10" }, other)).statusCode).toBe(403); // coupons off there
     await call("PATCH", "/api/tenant/modules", { coupons: true, loyalty: true }, other);
     expect((await call("POST", `/api/orders/${o.id}/coupon`, { code: "SAVE10" }, other)).statusCode).toBe(404);
-    expect((await call("POST", `/api/orders/${o.id}/loyalty`, { points: 100 }, other)).statusCode).toBe(404);
+    expect((await call("POST", `/api/orders/${o.id}/loyalty`, { points: 100, code: "123456" }, other)).statusCode).toBe(404);
+    expect((await call("POST", `/api/orders/${o.id}/loyalty/code`, {}, other)).statusCode).toBe(404);
   });
 });
 
@@ -119,9 +120,11 @@ describe("loyalty", () => {
     await payOnline(o.token).catch(() => undefined);
     const list = (await call("GET", "/api/customers?q=43210")).json();
     expect(list.customers).toHaveLength(1);
-    expect(list.customers[0]).toMatchObject({ phone: "919876543210", points: 26, visits: 1 });
+    // nobody has checked the number yet, so the points wait
+    expect(list.customers[0]).toMatchObject({ phone: "919876543210", points: 0, pendingPoints: 26, verified: false, visits: 1 });
     const pub = (await guest("GET", `/api/public/orders/${o.token}`)).json();
     expect(pub.pointsEarned).toBe(26);
+    expect(pub.phoneToVerify).toBe(true);
     const used = await env.ctx.db.query("SELECT status FROM coupon_redemptions WHERE order_id=$1", [o.id]);
     expect(used.rows[0].status).toBe("used");
   });
@@ -130,9 +133,12 @@ describe("loyalty", () => {
     const cu = (await call("GET", "/api/customers?q=Ravi")).json().customers[0];
     await call("POST", `/api/customers/${cu.id}/adjust`, { points: 400, note: "Welcome bonus" });
     const o = (await call("POST", "/api/orders", { tableId: m.table.id, items: [{ menuItemId: m.paneer.id, qty: 1 }], customerPhone: PHONE })).json();
-    expect((await call("POST", `/api/orders/${o.id}/loyalty`, { points: 50 })).statusCode).toBe(400); // under the minimum
-    expect((await call("POST", `/api/orders/${o.id}/loyalty`, { points: 5000 })).statusCode).toBe(400); // more than they have
-    const r = await call("POST", `/api/orders/${o.id}/loyalty`, { points: 200 });
+    const sent = await call("POST", `/api/orders/${o.id}/loyalty/code`, {});
+    expect(sent.statusCode).toBe(200);
+    const code = sent.json().devCode as string;
+    expect((await call("POST", `/api/orders/${o.id}/loyalty`, { points: 50, code })).statusCode).toBe(400); // under the minimum
+    expect((await call("POST", `/api/orders/${o.id}/loyalty`, { points: 5000, code })).statusCode).toBe(400); // more than they have
+    const r = await call("POST", `/api/orders/${o.id}/loyalty`, { points: 200, code });
     expect(r.statusCode).toBe(200);
     expect(r.json().discount_paise).toBe(5000);
     expect((await call("GET", `/api/customers/${cu.id}`)).json().points).toBe(226);
@@ -153,7 +159,7 @@ describe("loyalty", () => {
     const o = (await call("POST", "/api/orders", { items: [{ menuItemId: m.paneer.id, qty: 1 }], customerPhone: PHONE })).json();
     await call("POST", `/api/orders/${o.id}/payments`, { method: "cash" });
     expect((await call("POST", `/api/orders/${o.id}/coupon`, { code: "SAVE10" })).statusCode).toBe(409);
-    expect((await call("POST", `/api/orders/${o.id}/loyalty`, { points: 100 })).statusCode).toBe(409);
+    expect((await call("POST", `/api/orders/${o.id}/loyalty`, { points: 100, code: "123456" })).statusCode).toBe(409);
   });
 
   it("shows the discount on the invoice", async () => {

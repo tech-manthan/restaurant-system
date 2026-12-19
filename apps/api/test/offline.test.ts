@@ -7,13 +7,15 @@ let waiter: Record<string, string>;
 let other: Record<string, string>;
 let m: Awaited<ReturnType<typeof seedMenu>>;
 let n = 0;
+let pass: string | undefined;
 
 async function call(method: string, url: string, payload?: unknown, headers: Record<string, string> | undefined = h) {
   return env.app.inject({ method: method as "GET", url, headers, payload: payload as object });
 }
 const bill = (over: Record<string, unknown> = {}) => ({
   key: `dev1-${Date.now()}-${++n}`,
-  createdAt: new Date(Date.now() - 3600_000).toISOString(),
+  createdAt: new Date(Date.now() - 60_000).toISOString(),
+  pass,
   localNumber: n,
   items: [{ menuItemId: m.paneer.id, qty: 1 }],
   clientTotalPaise: 29400,
@@ -38,17 +40,19 @@ afterAll(async () => { await env.close(); });
 
 describe("offline billing", () => {
   it("stays off until switched on", async () => {
-    expect((await call("GET", "/api/offline/bundle")).statusCode).toBe(403);
+    expect((await call("GET", "/api/offline/bundle?deviceId=till-01")).statusCode).toBe(403);
     expect((await sync([bill()])).statusCode).toBe(403);
     expect((await call("PATCH", "/api/tenant/modules", { offline_billing: true })).statusCode).toBe(200);
   });
 
   it("gives the till a menu to keep on the device", async () => {
-    const b = (await call("GET", "/api/offline/bundle")).json();
+    const b = (await call("GET", "/api/offline/bundle?deviceId=till-01")).json();
     expect(b.items.map((i: { name: string }) => i.name).sort()).toEqual(["Lassi", "Paneer Tikka"]);
     expect(b.tables[0].label).toBe("T1");
     expect(b.tax.defaultRateBp).toBe(500);
     expect(JSON.stringify(b)).not.toContain("qr_token");
+    pass = b.pass;
+    expect(pass).toBeTruthy();
   });
 
   it("saves a paid, served bill at the time it was made", async () => {
@@ -101,7 +105,7 @@ describe("offline billing", () => {
     expect(res.map((x: { ok: boolean }) => x.ok)).toEqual([true, false, false, false]);
     expect(res[1].error).toMatch(/no longer on the menu/);
     expect(res[2].error).toMatch(/future/);
-    expect(res[3].error).toMatch(/older than 14 days/);
+    expect(res[3].error).toMatch(/older than 7 days/);
   });
 
   it("keeps a waiter from recording payments, but takes their unpaid bills", async () => {
@@ -123,7 +127,12 @@ describe("offline billing", () => {
     const mine = bill();
     const r1 = (await sync([mine])).json().results[0];
     const theirs = (await call("POST", "/api/menu/items", { name: "Chai", pricePaise: 2000 }, other)).json();
-    const r2 = (await sync([{ ...mine, items: [{ menuItemId: theirs.id, qty: 1 }], clientTotalPaise: 2100 }], other)).json().results[0];
+    // my pass is no good there
+    const bad = (await sync([{ ...mine, items: [{ menuItemId: theirs.id, qty: 1 }], clientTotalPaise: 2100 }], other)).json().results[0];
+    expect(bad).toMatchObject({ ok: false });
+    expect(bad.error).toMatch(/another device/);
+    const theirPass = (await call("GET", "/api/offline/bundle?deviceId=till-01", undefined, other)).json().pass;
+    const r2 = (await sync([{ ...mine, pass: theirPass, items: [{ menuItemId: theirs.id, qty: 1 }], clientTotalPaise: 2100 }], other)).json().results[0];
     expect(r2.ok).toBe(true);
     expect(r2.duplicate).toBeUndefined();
     expect(r2.orderId).not.toBe(r1.orderId);

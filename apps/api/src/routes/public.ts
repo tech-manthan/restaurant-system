@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { callInput, publicReservationInput, placeOrderInput } from "@parosa/shared";
+import { callInput, normalizePhone, publicReservationInput, placeOrderInput } from "@parosa/shared";
 import { z } from "zod";
 import { tenantById, tenantBySlug, type AppContext } from "../context";
 import { nextCounter, withTx } from "../db";
@@ -109,11 +109,17 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
       feedback = { given: rating != null, reviewUrl: rating != null && rating >= 4 && t.settings.feedback.reviewUrl ? t.settings.feedback.reviewUrl : null };
     }
     let pointsEarned: number | null = null;
+    let phoneToVerify = false;
     if (has(t, "loyalty")) {
       const p = await ctx.db.query<{ n: number | null }>("SELECT sum(points)::int AS n FROM loyalty_ledger WHERE order_id=$1 AND kind IN ('earn','reverse_earn')", [o.id]);
       pointsEarned = p.rows[0]?.n ?? null;
+      if (o.customer_phone) {
+        const v = await ctx.db.query<{ phone_verified_at: Date | null }>("SELECT phone_verified_at FROM customers WHERE tenant_id=$1 AND phone=$2", [t.id, normalizePhone(o.customer_phone)]);
+        // the guest's points wait until they check their number with a text code
+        phoneToVerify = !v.rows[0]?.phone_verified_at;
+      }
     }
-    return { order: guestView(o), restaurant: publicTenant(t), splits, feedback, pointsEarned, couponsOn: has(t, "coupons") };
+    return { order: guestView(o), restaurant: publicTenant(t), splits, feedback, pointsEarned, phoneToVerify, couponsOn: has(t, "coupons") };
   });
 
   app.get<{ Params: { token: string } }>("/api/public/orders/:token/stream", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {

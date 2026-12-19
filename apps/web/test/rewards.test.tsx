@@ -69,7 +69,7 @@ describe("coupons page", () => {
 
 describe("discounts on an order", () => {
   it("applies a coupon and offers the guest's points", async () => {
-    routes["/api/orders/o1/customer"] = () => json({ customer: { points: 400, maxRedeemable: 300 }, pointValuePaise: 25, minRedeemPoints: 100 });
+    routes["/api/orders/o1/customer"] = () => json({ customer: { points: 400, pendingPoints: 0, verified: true, maxRedeemable: 300 }, pointValuePaise: 25, minRedeemPoints: 100 });
     routes["POST /api/orders/o1/coupon"] = () => json(order({ coupon_id: "c1", discount_paise: 2800 }));
     const changed = vi.fn();
     render(<Discounts order={order()} onChanged={changed} />);
@@ -80,9 +80,25 @@ describe("discounts on an order", () => {
     expect(sent("POST", "/api/orders/o1/coupon")).toEqual({ code: "SAVE10" });
   });
 
+  it("uses points only with the code texted to the guest", async () => {
+    routes["/api/orders/o1/customer"] = () => json({ customer: { points: 0, pendingPoints: 380, verified: false, maxRedeemable: 300 }, pointValuePaise: 25, minRedeemPoints: 100 });
+    routes["POST /api/orders/o1/loyalty/code"] = () => json({ sent: true });
+    routes["POST /api/orders/o1/loyalty"] = () => json(order({ loyalty_points_used: 200 }));
+    const changed = vi.fn();
+    render(<Discounts order={order()} onChanged={changed} />);
+    expect(await screen.findByText(/380 points.*checked with the code/)).toBeTruthy();
+    expect(screen.queryByLabelText("Points to use")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Text the guest a code" }));
+    fireEvent.change(await screen.findByLabelText("Code from the guest's phone"), { target: { value: "12a3456" } });
+    fireEvent.change(screen.getByLabelText("Points to use"), { target: { value: "200" } });
+    fireEvent.click(screen.getByRole("button", { name: "Use points" }));
+    await waitFor(() => expect(changed).toHaveBeenCalled());
+    expect(sent("POST", "/api/orders/o1/loyalty")).toEqual({ points: 200, code: "123456" });
+  });
+
   it("hides points from waiters and hides everything once paid", async () => {
     role = "waiter";
-    routes["/api/orders/o1/customer"] = () => json({ customer: { points: 400, maxRedeemable: 300 }, pointValuePaise: 25, minRedeemPoints: 100 });
+    routes["/api/orders/o1/customer"] = () => json({ customer: { points: 400, pendingPoints: 0, verified: true, maxRedeemable: 300 }, pointValuePaise: 25, minRedeemPoints: 100 });
     const { unmount } = render(<Discounts order={order()} onChanged={() => {}} />);
     await screen.findByLabelText("Coupon code");
     expect(screen.queryByLabelText("Points to use")).toBeNull();

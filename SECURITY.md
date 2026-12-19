@@ -40,11 +40,21 @@ This review was done on December 18, 2026. It tested Parosa the way an attacker 
 - **File uploads.** There are none. Pictures are links, and request bodies are capped at 256 KB.
 - **Secrets.** No real key, password or private key is in the repository or its history. The only Razorpay ids are the `rzp_test_XXXX` placeholder and a fake id in a test. Razorpay secrets that restaurants save are encrypted with `APP_SECRET`.
 
-## Risks accepted for now
+## Risks closed on December 19, 2026
 
-- **Loyalty phone numbers aren't verified.** A guest could collect points on someone else's number. For that reason only staff can redeem points.
-- **Offline bills can be backdated.** Bills saved offline keep the time they were made, up to 14 days back, because that is the point of offline billing. Only cashiers and above can sync them, and the server re-prices every line and flags any mismatch.
-- **Self-host licence.** A self-hosted copy runs code the restaurant controls. The licence check deters casual copying but can't stop someone who edits the code.
+The first review left three risks open. All three were then fixed, and each fix is tested in `apps/api/test/risks.test.ts` and `apps/web/test/risks.test.tsx`.
+
+| # | Risk | What fixed it |
+|---|---|---|
+| R1 | **Loyalty phone numbers weren't checked.** A guest or cashier could collect points on someone else's number, and staff could spend a regular's points on another bill. | Points can only be spent with a six-digit code texted to the guest's phone (`OTP_MODE`), entered for each use. Points earned on a number nobody has checked wait as pending points until the guest checks it, at the till or from their order page. Each code is stored only as a keyed hash, lasts 10 minutes, works once, and dies after 5 wrong tries. A number can be sent 3 codes in 15 minutes, a restaurant 60 an hour. A live server refuses to show or fake a code. |
+| R2 | **Offline bills could be backdated by up to 14 days.** | Each time a till is online it gets an offline pass signed by the server. An offline bill must fall inside the time its pass was the device's newest. A forged pass, or one from another device or restaurant, is refused. Bills that fall outside their pass, have no pass, arrive more than 4 hours late (a setting), skip or reuse one of the device's bill numbers, or are priced differently, are saved but wait under **Offline bills**. A manager keeps each one or rejects it, and rejecting cancels the bill and marks its money as owed back. The hard limit is now 7 days. |
+| R3 | **A self-host licence key could be copied to many servers, and couldn't be withdrawn.** | Licences now check in with the Parosa licence server every 6 hours for a signed 7-day lease that names one install. The licence server refuses a key already active on another server, an install running more restaurants than it paid for, and a withdrawn licence, and the lease's terms override the key's. Until the first check-in, or once the lease runs out, the install runs the free core only. A short outage doesn't stop a restaurant mid-service. |
+
+### What still can't be fully stopped
+
+- A self-hosted copy runs code that its owner controls. Someone who edits the code can remove the licence check, or copy a whole database to clone an install. The check-in stops sharing one key between servers and allows a licence to be withdrawn, but no code-side check can stop a determined copier. That is true of any self-hosted software.
+- An offline bill can still be dated anywhere inside the time the device was offline, normally under 24 hours, because a till with no internet has nothing else to go by. Bills outside that window, or synced late, go to a manager.
+- `--offline` licences, for restaurants with no internet, never check in, so they keep the old limits.
 
 ## Reporting a problem
 
