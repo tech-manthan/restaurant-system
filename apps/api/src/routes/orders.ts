@@ -6,6 +6,7 @@ import { tenantById, type AppContext } from "../context";
 import { withTx } from "../db";
 import { forbidden, unauthorized } from "../errors";
 import { streamEvents } from "../sse";
+import { staffView } from "../events";
 import { getInvoice, issueInvoice } from "../services/invoices";
 import { recordCounterPayment } from "../services/payments";
 import { getOrder, loadOrders, placeOrder, publishOrder, setOrderStatus, type OrderRow } from "../services/orders";
@@ -152,9 +153,7 @@ export async function orderRoutes(app: FastifyInstance, ctx: AppContext) {
     }
     const ok = await ctx.db.query("SELECT 1 FROM users u JOIN tenants x ON x.id=u.tenant_id WHERE u.id=$1 AND u.tenant_id=$2 AND u.is_active AND x.status='active'", [t.userId, t.tenantId]);
     if (!ok.rows[0]) throw unauthorized("Your session has ended. Please sign in again.");
-    streamEvents(req, reply, ctx.bus, (e) => e.tenantId === t.tenantId, (e) => ({
-      type: e.type, orderId: e.orderId, status: e.status, paymentStatus: e.paymentStatus, kitchenVisible: e.kitchenVisible,
-    }));
+    streamEvents(req, reply, ctx.bus, (e) => e.tenantId === t.tenantId, staffView);
   });
 
   // ---- invoices ----

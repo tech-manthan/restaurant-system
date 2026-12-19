@@ -5,6 +5,8 @@ import { api } from "../lib/api";
 import { ROLE_LABEL } from "../lib/format";
 import { ParosaMark } from "../components/Logo";
 import { OfflineBar } from "../components/OfflineBar";
+import { LiveToasts } from "../components/LiveToasts";
+import { SoundToggle } from "../components/Toaster";
 
 export function Layout() {
   const { me, has, can, signOut } = useSession();
@@ -65,13 +67,15 @@ export function Layout() {
           </button>
           <button className="btn sm ghost" style={{ marginTop: 4, color: "#fff" }} onClick={() => {
             if (!confirm("Sign out of Parosa on every device you use, including this one?")) return;
-            void api("/api/auth/sign-out-everywhere", { body: {} }).catch(() => undefined).finally(() => { signOut(); nav("/login"); });
+            void api("/api/auth/sign-out-everywhere", { body: {}, quiet: true, ok: "Signed out on every device" }).catch(() => undefined).finally(() => { signOut(); nav("/login"); });
           }}>
             Sign out everywhere
           </button>
+          <SoundToggle className="btn sm ghost" />
         </div>
       </nav>
       <main className="main">
+        <LiveToasts />
         <OfflineBar />
         <Outlet />
       </main>

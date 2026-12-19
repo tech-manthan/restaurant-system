@@ -173,7 +173,7 @@ function MovementForm({ item, onClose, onSaved }: { item: StockItem; onClose: ()
   async function save(e: FormEvent) {
     e.preventDefault();
     try {
-      await api(`/api/inventory/items/${item.id}/movements`, { body: { kind, qty: Number(qty), reason, unitCostPaise: kind === "purchase" ? cost : undefined } });
+      await api(`/api/inventory/items/${item.id}/movements`, { body: { kind, qty: Number(qty), reason, unitCostPaise: kind === "purchase" ? cost : undefined }, ok: "Stock updated" });
       onSaved();
     } catch (err) {
       setError((err as Error).message);

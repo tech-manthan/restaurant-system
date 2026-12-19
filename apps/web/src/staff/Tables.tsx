@@ -30,7 +30,7 @@ export function TablesPage() {
 
   async function rotate(t: DiningTable) {
     if (!confirm(`Make a new QR code for ${t.label}? The printed code stops working.`)) return;
-    await api(`/api/tables/${t.id}/rotate-qr`, { method: "POST", body: {} });
+    await api(`/api/tables/${t.id}/rotate-qr`, { method: "POST", body: {}, ok: "New QR code made. Print it for this table." });
     void res.reload();
   }
 

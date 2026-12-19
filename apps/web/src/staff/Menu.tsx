@@ -44,7 +44,7 @@ export function MenuPage() {
   const catName = (id: string | null) => categories.find((c) => c.id === id)?.name ?? "No category";
 
   async function toggleAvail(i: MenuItem) {
-    await api(`/api/menu/items/${i.id}/availability`, { body: { isAvailable: !i.is_available } });
+    await api(`/api/menu/items/${i.id}/availability`, { body: { isAvailable: !i.is_available }, ok: i.is_available ? `${i.name} marked sold out` : `${i.name} is back on the menu` });
     void menu.reload();
   }
 

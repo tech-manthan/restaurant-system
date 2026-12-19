@@ -69,7 +69,7 @@ export function SplitBill({ order, onPaid }: { order: Order; onPaid: (o: Order) 
     });
   const pay = (s: Split, method: "cash" | "upi" | "card") =>
     run(async () => {
-      const r = await api<{ order: Order }>(`/api/orders/${order.id}/payments`, { body: { method, splitId: s.id } });
+      const r = await api<{ order: Order }>(`/api/orders/${order.id}/payments`, { body: { method, splitId: s.id }, ok: `${s.label} paid` });
       await res.reload();
       onPaid(r.order);
     });
@@ -151,7 +151,7 @@ export function MoveTable({ order, onMoved }: { order: Order; onMoved: () => voi
         onChange={async (e) => {
           try {
             setError(null);
-            await api(`/api/orders/${order.id}/move`, { body: { tableId: e.target.value } });
+            await api(`/api/orders/${order.id}/move`, { body: { tableId: e.target.value }, ok: "Order moved" });
             onMoved();
           } catch (err) {
             setError((err as Error).message);

@@ -40,12 +40,12 @@ export function OrderDetail({ order, onClose, onChanged }: { order: Order; onClo
   const move = (status: OrderStatus) =>
     run(async () => {
       if (status === "cancelled" && !confirm(`Cancel order #${order.number}?`)) return;
-      onChanged(await api<Order>(`/api/orders/${order.id}/status`, { body: { status } }));
+      onChanged(await api<Order>(`/api/orders/${order.id}/status`, { body: { status }, ok: `Order #${order.number} updated` }));
     });
 
   const pay = (method: "cash" | "card" | "upi") =>
     run(async () => {
-      const r = await api<{ order: Order }>(`/api/orders/${order.id}/payments`, { body: { method } });
+      const r = await api<{ order: Order }>(`/api/orders/${order.id}/payments`, { body: { method }, ok: "Payment recorded" });
       onChanged(r.order);
       if (has("hardware") && r.order.payment_status === "paid") {
         const problems = await autoPrint(me?.tenant.settings.hardware.printers ?? [], "receipt", order.id);
@@ -55,7 +55,7 @@ export function OrderDetail({ order, onClose, onChanged }: { order: Order; onClo
 
   const invoice = () =>
     run(async () => {
-      const inv = await api<{ id: string }>(`/api/orders/${order.id}/invoice`, { method: "POST", body: {} });
+      const inv = await api<{ id: string }>(`/api/orders/${order.id}/invoice`, { method: "POST", body: {}, ok: "Invoice made" });
       window.open(`/app/invoices/${inv.id}`, "_blank");
     });
 

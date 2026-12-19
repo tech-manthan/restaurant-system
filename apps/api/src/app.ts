@@ -27,14 +27,25 @@ import type { RawSender } from "./hardware/printer";
 import { staffingRoutes } from "./routes/staffing";
 import { tableRoutes } from "./routes/tables";
 import { licensingRoutes } from "./routes/licensing";
+import { liveRoutes } from "./live";
 import { webhookRoutes } from "./routes/webhooks";
 
+/** The live-orders socket address of the public site, for browsers that don't read 'self' as covering ws:. */
+export function liveSource(publicUrl: string): string {
+  try {
+    const u = new URL(publicUrl);
+    return `${u.protocol === "https:" ? "wss" : "ws"}://${u.host}`;
+  } catch {
+    return "";
+  }
+}
+
 /** What the web app's pages may load. */
-export const WEB_CSP = [
+export const webCsp = (publicUrl: string) => [
   "default-src 'self'",
   "script-src 'self' https://checkout.razorpay.com",
   "frame-src https://api.razorpay.com https://checkout.razorpay.com",
-  "connect-src 'self' https://*.razorpay.com",
+  `connect-src 'self' ${liveSource(publicUrl)} https://*.razorpay.com`.replace("  ", " "),
   "img-src 'self' https: data: blob:",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
@@ -97,7 +108,7 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean; sendRa
     if (req.url.startsWith("/api/")) {
       reply.header("cache-control", "no-store");
     } else if (String(reply.getHeader("content-type") ?? "").includes("text/html")) {
-      reply.header("content-security-policy", WEB_CSP);
+      reply.header("content-security-policy", webCsp(ctx.cfg.PUBLIC_URL));
     }
     return payload;
   });
@@ -131,6 +142,7 @@ export async function buildApp(ctx: AppContext, opts: { logger?: boolean; sendRa
     modules: MODULE_KEYS.map((k) => MODULES[k]),
   }));
 
+  await liveRoutes(app, ctx);
   await authRoutes(app, ctx);
   await adminRoutes(app, ctx);
   await menuRoutes(app, ctx);

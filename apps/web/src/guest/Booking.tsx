@@ -42,7 +42,7 @@ export function BookTable() {
     setError(null);
     try {
       const startsAt = new Date(`${date}T${time}:00`).toISOString();
-      const out = await api<{ token: string }>(`/api/public/r/${slug}/reservations`, { body: { guestName, phone, partySize, startsAt, notes }, auth: false });
+      const out = await api<{ token: string }>(`/api/public/r/${slug}/reservations`, { body: { guestName, phone, partySize, startsAt, notes }, auth: false, ok: "Booking request sent" });
       nav(`/b/${out.token}`, { replace: true });
     } catch (err) {
       setError((err as Error).message);
@@ -105,7 +105,7 @@ export function BookingStatus() {
   async function cancelBooking() {
     if (!window.confirm("Cancel this booking?")) return;
     try {
-      await api(`/api/public/reservations/${token}/cancel`, { body: {}, auth: false });
+      await api(`/api/public/reservations/${token}/cancel`, { body: {}, auth: false, ok: "Booking cancelled" });
       void res.reload();
     } catch (e) {
       setError((e as Error).message);

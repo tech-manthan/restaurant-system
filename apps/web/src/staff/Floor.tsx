@@ -88,7 +88,7 @@ export function FloorPage() {
   }
   const patchDraft = (id: string, p: Partial<FloorTable>) => setDraft((d) => d!.map((t) => (t.id === id ? { ...t, ...p } : t)));
   async function callAction(c: Call, action: "acknowledge" | "resolve") {
-    await api(`/api/floor/calls/${c.id}/${action}`, { method: "POST", body: {} });
+    await api(`/api/floor/calls/${c.id}/${action}`, { method: "POST", body: {}, ok: "Call updated" });
     void res.reload();
   }
   const sel = all.find((t) => t.id === selected) ?? null;

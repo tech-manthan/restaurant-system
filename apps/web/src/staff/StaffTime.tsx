@@ -53,7 +53,7 @@ export function MyTime() {
   const act = async (what: "clock-in" | "clock-out") => {
     setError(null);
     try {
-      await api(`/api/attendance/${what}`, { method: "POST", body: {} });
+      await api(`/api/attendance/${what}`, { method: "POST", body: {}, ok: what === "clock-in" ? "Clocked in. Have a good shift." : "Clocked out" });
       res.reload();
     } catch (e) {
       setError((e as Error).message);
@@ -276,7 +276,7 @@ function Tips() {
     e.preventDefault();
     setMsg(null);
     try {
-      await api("/api/tips", { body: { amountPaise: amount, method } });
+      await api("/api/tips", { body: { amountPaise: amount, method }, ok: "Tip recorded" });
       setMsg({ ok: true, text: `Tip of ${inr(amount)} added.` });
       setAmount(0);
       sum.reload();
@@ -287,7 +287,7 @@ function Tips() {
   async function payout() {
     if (!sum.data || !confirm(`Share ${inr(sum.data.totalPaise)} between ${sum.data.shares.length} people? These tips will be marked as paid out.`)) return;
     try {
-      await api("/api/tips/payouts", { body: { from: from.toISOString(), to: to.toISOString() } });
+      await api("/api/tips/payouts", { body: { from: from.toISOString(), to: to.toISOString() }, ok: "Tips shared out" });
       sum.reload();
     } catch (err) {
       setMsg({ ok: false, text: (err as Error).message });

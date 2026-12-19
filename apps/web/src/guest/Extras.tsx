@@ -11,7 +11,7 @@ export function GuestCoupon({ token, onApplied }: { token: string; onApplied: ()
     setBusy(true);
     setMsg(null);
     try {
-      const r = await api<{ discountPaise: number }>(`/api/public/orders/${token}/coupon`, { auth: false, body: { code: code.trim() } });
+      const r = await api<{ discountPaise: number }>(`/api/public/orders/${token}/coupon`, { auth: false, body: { code: code.trim() }, ok: "Coupon applied" });
       setMsg({ ok: true, text: `Coupon applied. You save ${inr(r.discountPaise)}.` });
       onApplied();
     } catch (err) {
@@ -113,11 +113,11 @@ export function VerifyPhone({ token, onDone }: { token: string; onDone: () => vo
       setBusy(false);
     }
   }
-  const send = () => go(async () => setSent(await api<{ devCode?: string }>(`/api/public/orders/${token}/loyalty/code`, { body: {}, auth: false })));
+  const send = () => go(async () => setSent(await api<{ devCode?: string }>(`/api/public/orders/${token}/loyalty/code`, { body: {}, auth: false, ok: "Code sent to your phone" })));
   const check = (e: FormEvent) => {
     e.preventDefault();
     void go(async () => {
-      await api(`/api/public/orders/${token}/loyalty/verify`, { body: { code }, auth: false });
+      await api(`/api/public/orders/${token}/loyalty/verify`, { body: { code }, auth: false, ok: "Number checked. Your points are saved." });
       onDone();
     });
   };

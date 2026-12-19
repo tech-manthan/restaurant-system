@@ -71,7 +71,7 @@ export function isExternalAllowed(url) {
 
 /**
  * The content security policy for the app's own pages: only its own scripts, and network
- * calls to the Parosa server (https, or plain http for a server on the restaurant's network).
+ * calls and live-order sockets to the Parosa server (https and wss, or plain http and ws for a server on the restaurant's network).
  */
 export function csp() {
   return [
@@ -79,7 +79,7 @@ export function csp() {
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' https: data: blob:",
-    "connect-src 'self' https: http:",
+    "connect-src 'self' https: http: wss: ws:",
     "frame-src 'none'",
     "object-src 'none'",
     "base-uri 'none'",

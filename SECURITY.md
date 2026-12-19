@@ -102,6 +102,15 @@ Every finding below has its test in `apps/api/test/security.round2.test.ts`, `ap
 - **Docker image:** the full image couldn't be built in this cloud machine (its network blocks the package download), so the container settings were checked by reading them.
 - **Phone apps:** the Android and iOS apps need an Android SDK and a Mac to build and test on a device.
 
+## Live orders over WebSockets, December 19, 2026
+
+The WebSocket channel added for live orders was checked the same way as the rest. It is tested in `apps/api/test/live.test.ts`.
+
+- **Login:** a socket needs the same two-minute ticket as the event stream. A login token, a forged token or a missing ticket is refused before the connection upgrades. The login is checked at connect and again every minute, so a switched-off person is cut off.
+- **Cross-site hijacking:** a staff socket opened from another website's page is refused (`Origin` must be Parosa's site, the same server or one of its apps), on top of needing a ticket.
+- **Isolation:** a staff socket gets only its own restaurant's events, and a guest socket only its own order's status. Order links, guest names and phone numbers are never sent.
+- **Flooding:** messages over 1 KB from a client close the socket. Upgrades are rate limited, and WebSockets and event streams share the cap of 30 open connections per address. Dead sockets are found by ping and closed.
+
 ## Reporting a problem
 
 Please don't open a public issue for a security problem. Email the maintainer privately with the steps to reproduce it, and allow time for a fix before telling anyone else.

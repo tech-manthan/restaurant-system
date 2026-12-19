@@ -3,7 +3,7 @@ import { callInput, normalizePhone, publicReservationInput, placeOrderInput } fr
 import { z } from "zod";
 import { tenantById, tenantBySlug, type AppContext } from "../context";
 import { nextCounter, withTx } from "../db";
-import { floorEvent } from "../events";
+import { callEvent, guestView as liveGuestView, reservationEvent } from "../events";
 import { randomToken } from "../security";
 import { listSplits } from "../services/splits";
 import { assertTableFree } from "./floor";
@@ -124,7 +124,7 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.get<{ Params: { token: string } }>("/api/public/orders/:token/stream", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
     const o = await getOrderByToken(ctx.db, req.params.token);
-    streamEvents(req, reply, ctx.bus, (e) => e.orderId === o.id, (e) => ({ status: e.status, paymentStatus: e.paymentStatus }));
+    streamEvents(req, reply, ctx.bus, (e) => e.orderId === o.id, liveGuestView);
   });
 
   app.post<{ Params: { token: string } }>("/api/public/orders/:token/pay", { config: { rateLimit: { max: 20, timeWindow: "10 minutes" } } }, async (req) => {
@@ -187,7 +187,7 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
       const t = await tenantBySlug(ctx, req.params.slug);
       requireModule(t, "tables_waiter");
       const { kind } = parse(callInput, req.body ?? {});
-      const tb = await ctx.db.query<{ id: string }>("SELECT id FROM dining_tables WHERE tenant_id=$1 AND qr_token=$2 AND is_active", [t.id, req.params.token]);
+      const tb = await ctx.db.query<{ id: string; label: string }>("SELECT id, label FROM dining_tables WHERE tenant_id=$1 AND qr_token=$2 AND is_active", [t.id, req.params.token]);
       if (!tb.rows[0]) throw notFound("This table QR code is no longer valid. Please ask the staff for help.");
       // One live call of each kind per table: pressing again doesn't page staff twice.
       const r = await ctx.db.query<{ id: string; status: string }>(
@@ -196,7 +196,7 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
         [t.id, tb.rows[0].id, kind],
       );
       if (r.rows[0]) {
-        await ctx.bus.publish(ctx.db, floorEvent(t.id));
+        await ctx.bus.publish(ctx.db, callEvent(t.id, tb.rows[0].label, kind));
         reply.code(201);
         return { kind, status: "open" };
       }
@@ -230,7 +230,7 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
         );
         return n;
       });
-      await ctx.bus.publish(ctx.db, floorEvent(t.id));
+      await ctx.bus.publish(ctx.db, reservationEvent(t.id, "reservation.requested", input.partySize));
       reply.code(201);
       return { number, token, status: "requested" };
     },
@@ -249,12 +249,12 @@ export async function publicRoutes(app: FastifyInstance, ctx: AppContext) {
   });
 
   app.post<{ Params: { token: string } }>("/api/public/reservations/:token/cancel", async (req) => {
-    const r = await ctx.db.query<{ tenant_id: string; status: string }>(
-      `UPDATE reservations SET status='cancelled', updated_at=now() WHERE public_token=$1 AND status IN ('requested','booked') RETURNING tenant_id, status`,
+    const r = await ctx.db.query<{ tenant_id: string; status: string; party_size: number }>(
+      `UPDATE reservations SET status='cancelled', updated_at=now() WHERE public_token=$1 AND status IN ('requested','booked') RETURNING tenant_id, status, party_size`,
       [req.params.token],
     );
     if (!r.rows[0]) throw conflict("This booking can't be cancelled online any more");
-    await ctx.bus.publish(ctx.db, floorEvent(r.rows[0].tenant_id));
+    await ctx.bus.publish(ctx.db, reservationEvent(r.rows[0].tenant_id, "reservation.cancelled", r.rows[0].party_size));
     return { status: "cancelled" };
   });
 

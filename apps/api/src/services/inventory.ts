@@ -1,3 +1,4 @@
+import { publishEvent, stockLowEvent } from "../events";
 import { roundQty, weightedAvgCost, type MovementKind } from "@parosa/shared";
 import type { PoolClient } from "pg";
 import type { Queryable } from "../db";
@@ -44,6 +45,10 @@ export async function moveStock(c: PoolClient, tenantId: string, itemId: string,
     `UPDATE stock_items SET quantity=$3, avg_cost_paise=$4, updated_at=now() WHERE tenant_id=$1 AND id=$2 RETURNING ${STOCK_COLS}`,
     [tenantId, itemId, next, avg],
   );
+  // tell staff screens the moment an item drops to its low-stock level
+  if (item.low_stock_level > 0 && item.quantity > item.low_stock_level && next <= item.low_stock_level) {
+    await publishEvent(c, stockLowEvent(tenantId, item.name));
+  }
   await c.query(
     `INSERT INTO stock_movements (tenant_id, stock_item_id, change, balance_after, kind, reason, unit_cost_paise, ref_type, ref_id, created_by)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,

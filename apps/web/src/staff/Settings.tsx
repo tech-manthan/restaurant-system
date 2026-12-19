@@ -392,7 +392,7 @@ function StaffForm({ s, onClose, onSaved }: { s: Partial<StaffRow>; onClose: () 
     e.preventDefault();
     try {
       if (s.id) await api(`/api/staff/${s.id}`, { method: "PATCH", body: { name, role, isActive, ...(password ? { password } : {}) } });
-      else await api("/api/staff", { body: { name, email, role, password } });
+      else await api("/api/staff", { body: { name, email, role, password }, ok: `${name} added` });
       onSaved();
     } catch (err) {
       setError((err as Error).message);

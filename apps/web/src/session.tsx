@@ -1,3 +1,4 @@
+import { clearToasts, toast } from "./lib/toast";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import type { ModuleKey, Role } from "@parosa/shared";
 import { api, getToken, setToken } from "./lib/api";
@@ -58,11 +59,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setToken(token);
       setLoading(true);
       await refresh();
+      toast.success("Signed in");
     },
     signOut: () => {
       setToken(null);
       localStorage.removeItem(ME_KEY);
       setMe(null);
+      clearToasts();
+      toast.info("Signed out");
     },
     has: (m) => Boolean(me?.tenant.modules.includes(m)),
     can: (...roles) => Boolean(me && (me.user.role === "owner" || roles.includes(me.user.role))),

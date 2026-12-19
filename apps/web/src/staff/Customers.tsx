@@ -59,7 +59,7 @@ function GuestDetail({ id, onClose }: { id: string; onClose: () => void }) {
     e.preventDefault();
     setError(null);
     try {
-      await api(`/api/customers/${id}/adjust`, { body: { points: Number(points), note } });
+      await api(`/api/customers/${id}/adjust`, { body: { points: Number(points), note }, ok: "Points updated" });
       setPoints("");
       setNote("");
       res.reload();

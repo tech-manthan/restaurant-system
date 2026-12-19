@@ -8,12 +8,20 @@ import { EventEmitter } from "node:events";
  */
 export interface OrderEvent {
   tenantId: string;
-  type: "order.created" | "order.updated" | "order.paid" | "floor.changed";
+  type: "order.created" | "order.updated" | "order.paid" | "floor.changed" | "waiter.called" | "reservation.requested" | "reservation.cancelled" | "stock.low";
   orderId: string;
   publicToken: string;
   status: string;
   paymentStatus: string;
   kitchenVisible: boolean;
+  /** For the staff pop-ups: the order's number, table and where it came from. */
+  number?: number;
+  tableLabel?: string | null;
+  source?: string;
+  /** For a call from a table: what the guest asked for. */
+  callKind?: string;
+  /** A short line for the pop-up, made by the server: a platform, a party size, a stock item. */
+  detail?: string;
 }
 
 const CHANNEL = "rs_events";
@@ -21,6 +29,38 @@ const CHANNEL = "rs_events";
 /** A change on the floor (a call, a booking, the waitlist) that staff screens should refresh for. */
 export function floorEvent(tenantId: string): OrderEvent {
   return { tenantId, type: "floor.changed", orderId: "", publicToken: "", status: "", paymentStatus: "", kitchenVisible: false };
+}
+
+/** A guest at a table pressed call waiter, ask for the bill, or another call. */
+export function callEvent(tenantId: string, tableLabel: string, callKind: string): OrderEvent {
+  return { ...floorEvent(tenantId), type: "waiter.called", tableLabel, callKind };
+}
+
+export function reservationEvent(tenantId: string, type: "reservation.requested" | "reservation.cancelled", partySize: number): OrderEvent {
+  return { ...floorEvent(tenantId), type, detail: `Party of ${partySize}` };
+}
+
+export function stockLowEvent(tenantId: string, itemName: string): OrderEvent {
+  return { ...floorEvent(tenantId), type: "stock.low", detail: itemName };
+}
+
+const CHANNEL_NAME = "rs_events";
+/** Publish from inside a transaction: Postgres delivers it when the transaction commits. */
+export async function publishEvent(db: { query: (q: string, v: unknown[]) => Promise<unknown> }, e: OrderEvent): Promise<void> {
+  await db.query("SELECT pg_notify($1, $2)", [CHANNEL_NAME, JSON.stringify(e)]);
+}
+
+/** What a staff screen is sent about an event. Nothing that only the server should see. */
+export function staffView(e: OrderEvent) {
+  return {
+    type: e.type, orderId: e.orderId, status: e.status, paymentStatus: e.paymentStatus, kitchenVisible: e.kitchenVisible,
+    number: e.number, tableLabel: e.tableLabel, source: e.source, callKind: e.callKind, detail: e.detail,
+  };
+}
+
+/** What a guest's own order page is sent. */
+export function guestView(e: OrderEvent) {
+  return { type: e.type, status: e.status, paymentStatus: e.paymentStatus };
 }
 
 export class EventBus {

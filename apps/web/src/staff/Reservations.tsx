@@ -81,7 +81,7 @@ function Bookings() {
   async function move(r: Reservation, status: ReservationStatus) {
     try {
       setError(null);
-      await api(`/api/reservations/${r.id}/status`, { method: "POST", body: { status } });
+      await api(`/api/reservations/${r.id}/status`, { method: "POST", body: { status }, ok: "Booking updated" });
       void res.reload();
       void requested.reload();
     } catch (e) {
@@ -224,7 +224,7 @@ function Waitlist() {
   async function setStatus(w: WaitingGuest, status: WaitingGuest["status"], tableId?: string) {
     try {
       setError(null);
-      await api(`/api/waitlist/${w.id}/status`, { method: "POST", body: { status, tableId } });
+      await api(`/api/waitlist/${w.id}/status`, { method: "POST", body: { status, tableId }, ok: "Waitlist updated" });
       setSeating(null);
       void res.reload();
     } catch (e) {
@@ -302,7 +302,7 @@ function WaitlistForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =
   async function save(e: FormEvent) {
     e.preventDefault();
     try {
-      await api("/api/waitlist", { method: "POST", body: { guestName, phone, partySize, quotedMin, notes } });
+      await api("/api/waitlist", { method: "POST", body: { guestName, phone, partySize, quotedMin, notes }, ok: "Added to the waitlist" });
       onSaved();
     } catch (err) {
       setError((err as Error).message);

@@ -23,7 +23,7 @@ Every restaurant space can be shaped to fit it: modules are switched on or off p
 | Staff | Owner, manager, cashier, kitchen and waiter roles. |
 | Reports | Sales, orders, average order, GST, payment methods, top dishes, busy hours, sales by day. |
 | Settings | Branding (name, colour, logo, cover), GST, invoice prefix and footer, ordering rules, modules, Razorpay keys (stored encrypted), staff. |
-| Live updates | Postgres LISTEN/NOTIFY to Server-Sent Events, so several servers can share one database. |
+| Live updates | Postgres LISTEN/NOTIFY to WebSockets (with Server-Sent Events as the fallback), so several servers can share one database. |
 
 Planned modules are already in the module registry (Settings › Modules shows them as coming soon) so they plug in as switches: inventory, table layout and call-waiter, split bills, Swiggy/Zomato sync, offline billing, loyalty, coupons, feedback, WhatsApp bills, multi-outlet, recipe inventory, supplier POs, reservations, shifts and tips, AI insights, printers and hardware, website builder, Tally/Zoho export.
 
@@ -181,6 +181,36 @@ Turn on the **Swiggy/Zomato sync** module, then open **Delivery** and connect ea
 - Orders arrive paid at the platform's prices. Under GST section 9(5) the platform pays the tax, so the bill carries none unless a restaurant turns that off in Settings › Ordering.
 - Platform dishes match your menu by saved mapping or exact name; unmatched ones still reach the kitchen by name and are listed under **Match dishes**.
 
+## Live orders and pop-up alerts
+
+Staff screens (dashboard, POS, orders, floor, bookings, kitchen) and the guest's order page get live updates over a WebSocket:
+
+- `GET /api/ws?ticket=...` for staff. The app first swaps its login for a two-minute ticket (`POST /api/stream/ticket`), so the login never goes in an address.
+- `GET /api/public/orders/<token>/ws` for a guest's own order.
+
+Every staff screen in a browser tab shares one connection. The app sends `ping` every 20 seconds and the server answers `pong`. The server also pings and closes a socket that stops answering. Dropped connections reconnect with a growing wait. If a WebSocket can't connect twice in a row (an old proxy, a strict network), the app switches to the event stream (`/api/stream`, `/api/public/orders/<token>/stream`), which carries the same events. Behind nginx or another proxy, pass the `Upgrade` and `Connection` headers through for `/api/ws` and `/api/public/orders/*/ws`.
+
+Events carry only what a screen needs: the order's number, table, source, status and payment status. A call from a table carries its kind, a booking request its party size, and low stock the item's name. Guests get only their own order's status. Nothing personal goes over the wire.
+
+The same events drive pop-up alerts (toasts) on staff screens:
+
+- new QR and delivery orders;
+- orders ready or cancelled, and orders paid;
+- tables calling for a waiter, the bill or water;
+- booking requests and cancellations;
+- low stock, for managers.
+
+The kitchen screen pops up every order it has to cook. Guests see their order move along and get "Your order is ready". Sound is off until someone taps **Sound on** on that device (kitchen screen header, or the staff menu), and the choice is saved per device.
+
+Toasts are also how the rest of the app answers:
+
+- **Changes:** saves and changes say Saved or Removed, and actions say what they did (Order #12 sent to the kitchen, Payment recorded, Clocked in, Coupon applied, Stock updated).
+- **Failures:** a refused request shows the server's reason, and a lost connection says so.
+- **Offline sync:** offline sync results show, including bills held for a manager.
+- **Session:** signing in and out show a toast. An ended session shows one on the sign-in page.
+
+In code, call `toast.success / error / warning / info` from `apps/web/src/lib/toast.ts`. `api()` takes `ok: "..."` for a success message, `ok: false` for none and `quiet: true` when the screen shows the problem itself.
+
 ## Security notes
 
 The full findings report is in [SECURITY.md](SECURITY.md).
@@ -189,7 +219,7 @@ The full findings report is in [SECURITY.md](SECURITY.md).
 - In production the server also refuses `PAYMENTS_MODE=mock` unless `ALLOW_MOCK_PAYMENTS=true` is set on purpose, for a demo.
 - Every request checks the person and the restaurant in the database. Switching someone off, changing their role or changing a password ends their old logins at once.
 - Ten wrong passwords for one login in 15 minutes lock that login for the rest of the window.
-- The live order stream opens with a short-lived ticket, never with a login in its address.
+- The live order stream and WebSocket open with a short-lived ticket, never with a login in its address. Staff sockets only open from Parosa's own site, the same server, or its apps (`APP_ORIGINS`). They take no client message bigger than 1 KB, recheck the login every minute and close when it ends. One address may hold 30 live connections, WebSockets and event streams together.
 - Each restaurant's data is scoped by tenant in every query, and a test sweeps every staff route with another restaurant's ids.
 - Guests only see their own order, through an unguessable link. Public lookups, login, signup, guest ordering and payment endpoints are rate limited.
 - Loyalty points can only be used with a one-time code texted to the guest's phone (`OTP_MODE`). Points earned on a number nobody has checked wait until the guest checks it.

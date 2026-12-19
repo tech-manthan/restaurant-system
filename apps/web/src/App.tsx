@@ -12,6 +12,7 @@ import { TablesPage } from "./staff/Tables";
 import { OrdersPage } from "./staff/Orders";
 import { PosPage } from "./staff/Pos";
 import { KitchenPage } from "./staff/Kitchen";
+import { Toaster } from "./components/Toaster";
 import { ReportsPage } from "./staff/Reports";
 import { InventoryPage } from "./staff/Inventory";
 import { SettingsPage } from "./staff/Settings";
@@ -45,6 +46,8 @@ import { FeedbackPage } from "./staff/Feedback";
 import { StaffTimePage } from "./staff/StaffTime";
 export function App() {
   return (
+    <>
+    <Toaster />
     <Routes>
       {/* guest-facing pages: no staff session needed */}
       <Route path="/s/:slug" element={<SitePage />} />
@@ -94,5 +97,6 @@ export function App() {
         }
       />
     </Routes>
+    </>
   );
 }

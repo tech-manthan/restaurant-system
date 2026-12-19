@@ -190,7 +190,7 @@ export function CallWaiter({ slug, tableToken }: { slug: string; tableToken: str
   async function call(kind: CallKind) {
     setError(null);
     try {
-      const r = await api<{ status: string }>(`/api/public/r/${slug}/tables/${tableToken}/call`, { body: { kind }, auth: false });
+      const r = await api<{ status: string }>(`/api/public/r/${slug}/tables/${tableToken}/call`, { body: { kind }, auth: false, ok: "The staff have been told" });
       setSent((s) => ({ ...s, [kind]: r.status }));
     } catch (e) {
       setError((e as Error).message);

@@ -8,24 +8,10 @@ import { useOrderEvents } from "../lib/useLiveOrders";
 import { useSession } from "../session";
 import { Loading, useAsync } from "../components/ui";
 import { ParosaMark } from "../components/Logo";
+import { LiveToasts } from "../components/LiveToasts";
+import { SoundToggle } from "../components/Toaster";
 
 const LATE_MIN = 15;
-
-function beep() {
-  try {
-    const ctx = new AudioContext();
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.frequency.value = 880;
-    g.gain.setValueAtTime(0.15, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
-    o.connect(g).connect(ctx.destination);
-    o.start();
-    o.stop(ctx.currentTime + 0.4);
-  } catch {
-    /* sound not allowed yet */
-  }
-}
 
 export function KitchenPage() {
   const { me, has, can } = useSession();
@@ -49,7 +35,6 @@ export function KitchenPage() {
     };
   }, [awake]);
   const [, tick] = useState(0);
-  const [sound, setSound] = useState(false);
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const known = useRef<Set<string> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,12 +52,11 @@ export function KitchenPage() {
       const added = [...ids].filter((id) => !known.current!.has(id));
       if (added.length) {
         setFresh(new Set(added));
-        if (sound) beep();
         setTimeout(() => setFresh(new Set()), 1500);
       }
     }
     if (res.data) known.current = ids;
-  }, [res.data, sound]);
+  }, [res.data]);
 
   if (!has("kds")) {
     return <div className="kds"><p>The kitchen screen is turned off for this restaurant. An owner can turn it on in Settings.</p></div>;
@@ -82,7 +66,7 @@ export function KitchenPage() {
   async function move(o: Order, status: OrderStatus) {
     setError(null);
     try {
-      await api(`/api/orders/${o.id}/status`, { body: { status } });
+      await api(`/api/orders/${o.id}/status`, { body: { status }, quiet: true });
       void res.reload();
     } catch (e) {
       setError((e as Error).message);
@@ -99,6 +83,7 @@ export function KitchenPage() {
 
   return (
     <div className="kds">
+      <LiveToasts screen="kitchen" />
       <div className="kds-head">
         <div className="row">
           <ParosaMark size={32} dark />
@@ -116,9 +101,7 @@ export function KitchenPage() {
             <input type="checkbox" checked={awake} onChange={(e) => setAwake(e.target.checked)} /> Keep screen on
           </label>
           <button className="btn sm" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})}>Full screen</button>
-          <label className="check" style={{ color: "#cbd5e1" }}>
-            <input type="checkbox" checked={sound} onChange={(e) => { setSound(e.target.checked); if (e.target.checked) beep(); }} /> Sound for new orders
-          </label>
+          <SoundToggle />
           {me?.user.role !== "kitchen" && <Link className="btn sm" to="/app">Back to dashboard</Link>}
         </div>
       </div>

@@ -31,7 +31,7 @@ export function OfflineReviewPage() {
     setBusy(b.orderId);
     setError(null);
     try {
-      await api(`/api/offline/review/${b.orderId}`, { body: { decision } });
+      await api(`/api/offline/review/${b.orderId}`, { body: { decision }, ok: decision === "approve" ? `Bill #${b.number} kept` : `Bill #${b.number} rejected` });
       list.reload();
     } catch (e) {
       setError((e as Error).message);

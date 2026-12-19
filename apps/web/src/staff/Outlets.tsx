@@ -29,7 +29,7 @@ export function OutletsPage() {
         <div>
           <button className="btn danger" onClick={() => {
             if (!confirm(`Take this restaurant out of ${res.data!.org!.name}? The group's owners will no longer be able to sign in here.`)) return;
-            void api("/api/org/leave", { body: {} }).then(() => res.reload(), (e: Error) => alert(e.message));
+            void api("/api/org/leave", { body: {}, ok: "This restaurant has left the group" }).then(() => res.reload(), (e: Error) => alert(e.message));
           }}>Leave the group</button>
         </div>
       </div>
@@ -68,11 +68,11 @@ function StartGroup({ onDone }: { onDone: () => void }) {
       <h1>Outlets</h1>
       <p>Run several restaurants from one login: see sales across them, and keep one menu for all.</p>
       {err && <div className="error" role="alert">{err}</div>}
-      <form className="card pad stack" onSubmit={(e: FormEvent) => { e.preventDefault(); void run(() => api("/api/org", { body: { name } })); }}>
+      <form className="card pad stack" onSubmit={(e: FormEvent) => { e.preventDefault(); void run(() => api("/api/org", { body: { name }, ok: "Group created" })); }}>
         <Field label="Name of your group" hint="This restaurant becomes its first outlet."><input className="input" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={120} /></Field>
         <div><button className="btn primary">Start a group</button></div>
       </form>
-      <form className="card pad stack" onSubmit={(e: FormEvent) => { e.preventDefault(); void run(() => api("/api/org/join", { body: { code: code.trim() } })); }}>
+      <form className="card pad stack" onSubmit={(e: FormEvent) => { e.preventDefault(); void run(() => api("/api/org/join", { body: { code: code.trim() }, ok: "Joined the group" })); }}>
         <Field label="Or join a group with a code" hint="The group's owner can make one for you. Joining gives them owner access to this restaurant.">
           <input className="input" value={code} onChange={(e) => setCode(e.target.value)} placeholder="PJ-..." required />
         </Field>
@@ -205,7 +205,7 @@ function NewOutlet({ onClose, onDone }: { onClose: () => void; onDone: () => voi
         e.preventDefault();
         setErr("");
         try {
-          await api("/api/org/outlets", { body: { restaurantName, slug, copySettings } });
+          await api("/api/org/outlets", { body: { restaurantName, slug, copySettings }, ok: "Outlet added" });
           onDone();
         } catch (e2) {
           setErr((e2 as Error).message);
@@ -297,7 +297,7 @@ function PushMenu({ outlets, onClose }: { outlets: Outlet[]; onClose: () => void
           e.preventDefault();
           setErr("");
           try {
-            setResult((await api<{ results: typeof result }>("/api/org/menu/push", { body: { outletIds: ids, resetPrices } })).results);
+            setResult((await api<{ results: typeof result }>("/api/org/menu/push", { body: { outletIds: ids, resetPrices }, ok: "Menu sent to the outlets" })).results);
           } catch (e2) {
             setErr((e2 as Error).message);
           }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "../lib/toast";
 import { api } from "../lib/api";
 import { addLine, estimate, itemCount, setQty, toOrderItems, unitPrice, type CartLine } from "../lib/cart";
 import { inr } from "../lib/format";
@@ -74,9 +75,10 @@ export function PosPage() {
     setBusy(true);
     setError(null);
     try {
-      const o = await api<Order>("/api/orders", { body: draft() });
+      const o = await api<Order>("/api/orders", { body: draft(), quiet: true });
       clear();
       setPlaced(o);
+      toast.success(`Order #${o.number} sent to the kitchen`);
       if (has("hardware")) {
         const problems = await autoPrint(me!.tenant.settings.hardware.printers, "kot", o.id);
         if (problems.length) setError(`Sent to the kitchen, but the ticket didn't print: ${problems.join("; ")}`);
@@ -94,6 +96,7 @@ export function PosPage() {
     clear();
     setOfflineAsk(false);
     setSavedOffline(q);
+    toast.info(`Saved offline as bill ${q.localNumber}`, { detail: "It will sync when the internet is back." });
   }
 
   return (

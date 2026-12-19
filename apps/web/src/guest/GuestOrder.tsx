@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Feedback, GuestCoupon, VerifyPhone } from "./Extras";
-import { api, subscribe } from "../lib/api";
+import { api } from "../lib/api";
+import { openLive } from "../lib/live";
+import { toast } from "../lib/toast";
 import { clock, inr } from "../lib/format";
 import { Loading, Modal, Veg, useAsync } from "../components/ui";
 import { cancel, mockComplete, openRazorpay, startPayment, type Checkout } from "./pay";
@@ -28,7 +30,21 @@ export function GuestOrder() {
   const [mock, setMock] = useState<Checkout | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => subscribe(`/api/public/orders/${token}/stream`, () => void res.reload()), [token]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(
+    () =>
+      openLive({
+        wsPath: `/api/public/orders/${token}/ws`,
+        ssePath: `/api/public/orders/${token}/stream`,
+        onEvent: (e) => {
+          void res.reload();
+          if (e.type === "order.paid") toast.success("Payment received. Thank you!");
+          else if (e.status === "ready") toast.success(HEADLINE.ready!, { sound: true });
+          else if (e.status === "cancelled") toast.warning(HEADLINE.cancelled!);
+          else if (e.status && HEADLINE[e.status] && e.status !== "placed") toast.info(HEADLINE[e.status]!);
+        },
+      }),
+    [token], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   const o = res.data?.order;
   const r = res.data?.restaurant;

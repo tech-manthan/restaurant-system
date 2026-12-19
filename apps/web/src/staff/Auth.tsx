@@ -30,7 +30,7 @@ export function Login() {
           throw new Error("Couldn't reach that server. Check the address and the internet connection.");
         });
       }
-      const r = await api<{ token: string; tenantSlug: string }>("/api/auth/login", { body: { slug: slug.trim(), email: email.trim(), password }, auth: false });
+      const r = await api<{ token: string; tenantSlug: string }>("/api/auth/login", { body: { slug: slug.trim(), email: email.trim(), password }, auth: false, quiet: true });
       localStorage.setItem("rs.slug", r.tenantSlug);
       await signIn(r.token);
       nav("/");
@@ -95,7 +95,7 @@ export function Signup() {
           throw new Error("Couldn't reach that server. Check the address and the internet connection.");
         });
       }
-      const r = await api<{ token: string; tenantSlug: string }>("/api/auth/signup", { body: f, auth: false });
+      const r = await api<{ token: string; tenantSlug: string }>("/api/auth/signup", { body: f, auth: false, quiet: true, ok: "Your restaurant is ready" });
       localStorage.setItem("rs.slug", r.tenantSlug);
       await signIn(r.token);
       nav("/app/menu");

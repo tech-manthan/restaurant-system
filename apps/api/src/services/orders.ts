@@ -80,6 +80,10 @@ export function toEvent(o: OrderRow, type: OrderEvent["type"]): OrderEvent {
     status: o.status,
     paymentStatus: o.payment_status,
     kitchenVisible: o.kitchen_visible,
+    number: o.number,
+    tableLabel: o.table_label,
+    source: o.source,
+    detail: (o as { delivery_platform?: string | null }).delivery_platform ?? undefined,
   };
 }
 

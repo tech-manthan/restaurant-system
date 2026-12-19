@@ -36,13 +36,13 @@ export function Discounts({ order, onChanged }: { order: Order; onChanged: (o: O
   }
   const applyCode = (e: FormEvent) => {
     e.preventDefault();
-    if (code.trim()) void run(() => api<Order>(`/api/orders/${order.id}/coupon`, { body: { code: code.trim() } })).then(() => setCode(""));
+    if (code.trim()) void run(() => api<Order>(`/api/orders/${order.id}/coupon`, { body: { code: code.trim() }, ok: "Coupon applied" })).then(() => setCode(""));
   };
   const redeem = (e: FormEvent) => {
     e.preventDefault();
     const n = Number(points);
     if (Number.isInteger(n) && n > 0 && otp.length === 6)
-      void run(() => api<Order>(`/api/orders/${order.id}/loyalty`, { body: { points: n, code: otp } })).then(() => {
+      void run(() => api<Order>(`/api/orders/${order.id}/loyalty`, { body: { points: n, code: otp }, ok: `${n} points used` })).then(() => {
         setPoints("");
         setOtp("");
         setCodeSent(null);
@@ -52,7 +52,7 @@ export function Discounts({ order, onChanged }: { order: Order; onChanged: (o: O
     setBusy(true);
     setError(null);
     try {
-      setCodeSent(await api<{ sent: boolean; devCode?: string }>(`/api/orders/${order.id}/loyalty/code`, { body: {} }));
+      setCodeSent(await api<{ sent: boolean; devCode?: string }>(`/api/orders/${order.id}/loyalty/code`, { body: {}, ok: "Code sent to the guest's phone" }));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -68,7 +68,7 @@ export function Discounts({ order, onChanged }: { order: Order; onChanged: (o: O
         (order.coupon_id ? (
           <div className="row between">
             <span className="small">Coupon applied</span>
-            <button className="btn sm" disabled={busy} onClick={() => run(() => api<Order>(`/api/orders/${order.id}/coupon`, { method: "DELETE" }))}>Remove coupon</button>
+            <button className="btn sm" disabled={busy} onClick={() => run(() => api<Order>(`/api/orders/${order.id}/coupon`, { method: "DELETE", ok: "Coupon removed" }))}>Remove coupon</button>
           </div>
         ) : (
           <form className="row" onSubmit={applyCode}>
@@ -80,7 +80,7 @@ export function Discounts({ order, onChanged }: { order: Order; onChanged: (o: O
         ((order.loyalty_points_used ?? 0) > 0 ? (
           <div className="row between">
             <span className="small">{order.loyalty_points_used} points used ({inr((order.loyalty_points_used ?? 0) * g.pointValuePaise)} off)</span>
-            <button className="btn sm" disabled={busy} onClick={() => run(() => api<Order>(`/api/orders/${order.id}/loyalty`, { method: "DELETE" }))}>Give points back</button>
+            <button className="btn sm" disabled={busy} onClick={() => run(() => api<Order>(`/api/orders/${order.id}/loyalty`, { method: "DELETE", ok: "Points given back" }))}>Give points back</button>
           </div>
         ) : g.customer && g.customer.maxRedeemable >= g.minRedeemPoints ? (
           <div className="stack" style={{ gap: 6 }}>

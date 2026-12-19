@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSession } from "../session";
 import { dropBill, queued, syncNow, type QueuedBill } from "../lib/offline";
 import { inr } from "../lib/format";
+import { toast } from "../lib/toast";
 import { Modal } from "./ui";
 
 /** Shows when the till is offline or has bills waiting, and sends them when it can. */
@@ -22,6 +23,9 @@ export function OfflineBar() {
       const r = await syncNow(tenantId);
       const ok = r.filter((x) => x.ok).length;
       const held = r.filter((x) => x.ok && !x.duplicate && x.review).length;
+      const refused = r.filter((x) => !x.ok).length;
+      if (ok) toast.success(`${ok} offline bill${ok === 1 ? "" : "s"} synced`, held ? { detail: `${held} wait${held === 1 ? "s" : ""} for a manager under Offline bills.` } : undefined);
+      if (refused) toast.warning(`${refused} offline bill${refused === 1 ? " was" : "s were"} refused`, { detail: "Open See bills on the offline bar for the reason." });
       setMsg(ok ? `${ok} offline bill${ok === 1 ? "" : "s"} synced${held ? `. ${held} wait${held === 1 ? "s" : ""} for a manager to check under Offline bills` : ""}.` : "");
     } catch {
       /* still offline */
